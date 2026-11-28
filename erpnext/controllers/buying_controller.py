@@ -49,16 +49,6 @@ class BuyingController(SubcontractingController):
 		self.flags.ignore_permlevel_for_fields = ["buying_price_list", "price_list_currency"]
 
 	def validate(self):
-		if (
-			self.doctype in ["Purchase Order", "Purchase Receipt", "Purchase Invoice"]
-			and not has_doctype_permlevel(self.doctype, 1, "write")
-			and (
-				self.has_value_changed("supplier")
-				or self.has_value_changed("posting_date")
-				or self.has_value_changed("transaction_date")
-			)
-		):
-			self.conversion_rate = None
 		validate_terms_and_conditions(self.get("tc_name"), "buying")
 		self.set_rate_for_standalone_debit_note()
 
