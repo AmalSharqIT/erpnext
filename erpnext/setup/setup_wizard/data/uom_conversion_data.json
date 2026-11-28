@@ -1,2 +1,23 @@
 [
+	{
+		"category": "Weight",
+		"from_uom": "Kg",
+		"to_uom": "Gram",
+		"abbr": "g",
+		"value": "1000"
+	},
+	{
+		"category": "Weight",
+		"from_uom": "Kg",
+		"to_uom": "Kg",
+		"abbr": "kg",
+		"value": "1"
+	},
+	{
+		"category": "Weight",
+		"from_uom": "Kg",
+		"to_uom": "Tonne",
+		"abbr": "t",
+		"value": "0.001"
+	}
 ]

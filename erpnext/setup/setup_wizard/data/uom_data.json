@@ -1,71 +1,91 @@
 [
 	{
-		"uom_name": "بالة",
+		"uom_name": "Bag",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "باكيت",
+		"uom_name": "Bale",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "باكيت صغير",
+		"uom_name": "Box",
+		"must_be_whole_number": 1,
+		"common_code": "BX"
+	},
+	{
+		"uom_name": "Bundle",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "باكيت كبير",
+		"uom_name": "Can",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "درزن",
+		"uom_name": "Carton",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "زوج",
+		"uom_name": "Carton L",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "سيت",
+		"uom_name": "Carton S",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "شدة",
+		"uom_name": "Dozen",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "علبة",
-		"must_be_whole_number": 1
-	},
-	{
-		"uom_name": "قطعة",
-		"must_be_whole_number": 1
-	},
-	{
-		"uom_name": "كارتون",
-		"must_be_whole_number": 1
-	},
-	{
-		"uom_name": "كارتون صغير",
-		"must_be_whole_number": 1
-	},
-	{
-		"uom_name": "كارتون كبير",
-		"must_be_whole_number": 1
-	},
-	{
-		"uom_name": "كغم",
+		"uom_name": "Gram",
 		"must_be_whole_number": 0,
-		"category": "Mass"
+		"common_code": "GRM",
+		"symbol": "g",
+		"category": "Weight"
 	},
 	{
-		"uom_name": "كونية",
+		"uom_name": "Kg",
+		"must_be_whole_number": 0,
+		"category": "Weight"
+	},
+	{
+		"uom_name": "Packet",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "كيس",
+		"uom_name": "Packet L",
 		"must_be_whole_number": 1
 	},
 	{
-		"uom_name": "لفة",
+		"uom_name": "Packet S",
 		"must_be_whole_number": 1
+	},
+	{
+		"uom_name": "Pair",
+		"must_be_whole_number": 1
+	},
+	{
+		"uom_name": "Piece",
+		"must_be_whole_number": 1
+	},
+	{
+		"uom_name": "Roll",
+		"must_be_whole_number": 1
+	},
+	{
+		"uom_name": "Sack",
+		"must_be_whole_number": 1
+	},
+	{
+		"uom_name": "Set",
+		"must_be_whole_number": 1,
+		"common_code": "SX"
+	},
+	{
+		"uom_name": "Tonne",
+		"must_be_whole_number": 0,
+		"common_code": "TNE",
+		"symbol": "t",
+		"category": "Weight"
 	}
 ]
