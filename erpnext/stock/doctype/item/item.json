@@ -443,6 +443,7 @@
    "fieldtype": "Link",
    "ignore_user_permissions": 1,
    "label": "Weight UOM",
+   "link_filters": "[[\"UOM\",\"category\",\"=\",\"Weight\"]]",
    "options": "UOM"
   },
   {
@@ -1194,7 +1195,7 @@
  "image_field": "image",
  "links": [],
  "make_attachments_public": 1,
- "modified": "2026-11-25",
+ "modified": "2026-11-28",
  "modified_by": "Administrator",
  "module": "Stock",
  "name": "Item",
