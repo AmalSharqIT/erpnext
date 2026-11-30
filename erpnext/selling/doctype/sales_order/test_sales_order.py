@@ -1435,6 +1435,50 @@ class TestSalesOrder(ERPNextTestSuite):
 
 		self.assertEqual(row.conversion_factor, conversion_factor)
 
+	def test_update_child_respects_max_discount(self):
+		item_code = make_item("_Test Item Max Discount Update", {"is_stock_item": 1, "max_discount": 10}).name
+		so = make_sales_order(item_code=item_code, qty=3, rate=100, do_not_save=True)
+		so.items[0].price_list_rate = 100
+		so.insert()
+		so.submit()
+
+		trans_item = json.dumps([{"item_code": item_code, "rate": 50, "qty": 3, "docname": so.items[0].name}])
+		self.assertRaisesRegex(
+			frappe.ValidationError,
+			"Maximum discount",
+			update_child_qty_rate,
+			"Sales Order",
+			trans_item,
+			so.name,
+		)
+
+	@ERPNextTestSuite.change_settings(
+		"Selling Settings", {"maintain_same_sales_rate": 1, "maintain_same_rate_action": "Stop"}
+	)
+	def test_update_child_keeps_rate_same_as_quotation(self):
+		from erpnext.selling.doctype.quotation.quotation import (
+			make_sales_order as make_sales_order_from_quotation,
+		)
+		from erpnext.selling.doctype.quotation.test_quotation import make_quotation
+
+		quotation = make_quotation(qty=3, rate=100)
+		so = make_sales_order_from_quotation(quotation.name)
+		so.delivery_date = add_days(nowdate(), 5)
+		so.items[0].delivery_date = so.delivery_date
+		so.submit()
+
+		trans_item = json.dumps(
+			[{"item_code": "_Test Item", "rate": 120, "qty": 3, "docname": so.items[0].name}]
+		)
+		self.assertRaisesRegex(
+			frappe.ValidationError,
+			"Rate must be same as Quotation",
+			update_child_qty_rate,
+			"Sales Order",
+			trans_item,
+			so.name,
+		)
+
 	def test_update_child_with_precision(self):
 		from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 		from frappe.model.meta import get_field_precision
@@ -3094,6 +3138,7 @@ class TestSalesOrder(ERPNextTestSuite):
 	def test_payment_terms_are_fetched_when_creating_sales_invoice(self):
 		from erpnext.accounts.doctype.payment_entry.test_payment_entry import (
 			create_payment_terms_template,
+			get_payment_entry,
 		)
 		from erpnext.accounts.doctype.sales_invoice.test_sales_invoice import create_sales_invoice
 
@@ -3102,6 +3147,11 @@ class TestSalesOrder(ERPNextTestSuite):
 		so.payment_terms_template = "Test Receivable Template"
 		so.submit()
 
+		pe = get_payment_entry("Sales Order", so.name, party_amount=400)
+		pe.reference_no = "1"
+		pe.reference_date = nowdate()
+		pe.submit()
+
 		si = create_sales_invoice(qty=10, uom="_Test UOM", do_not_save=1)
 		si.items[0].sales_order = so.name
 		si.items[0].so_detail = so.items[0].name
@@ -3109,6 +3159,7 @@ class TestSalesOrder(ERPNextTestSuite):
 
 		self.assertEqual(so.payment_terms_template, si.payment_terms_template)
 		compare_payment_schedules(self, so, si)
+		self.assertFalse(any(term.paid_amount for term in si.payment_schedule))
 
 	def test_zero_amount_sales_order_billing_status(self):
 		from erpnext.accounts.doctype.sales_invoice.test_sales_invoice import create_sales_invoice

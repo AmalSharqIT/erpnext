@@ -511,6 +511,9 @@ class SalesOrder(SellingController):
 			}
 		)
 
+		self.validate_maintain_same_rate()
+
+	def validate_maintain_same_rate(self):
 		if cint(frappe.get_single_value("Selling Settings", "maintain_same_sales_rate")):
 			self.validate_rate_with_reference_doc([["Quotation", "prevdoc_docname", "quotation_item"]])
 
@@ -2175,6 +2178,8 @@ def make_work_orders(items: str, sales_order: str, company: str, project: str | 
 @frappe.whitelist()
 def make_production_plan(source_name, target_doc=None):
 	sales_order = frappe.get_doc("Sales Order", source_name)
+	sales_order.check_permission("read")
+	frappe.has_permission("Production Plan", "create", throw=True)
 
 	production_plan = frappe.new_doc(
 		"Production Plan",
