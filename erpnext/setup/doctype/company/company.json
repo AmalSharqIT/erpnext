@@ -1085,7 +1085,7 @@
  "image_field": "company_logo",
  "is_tree": 1,
  "links": [],
- "modified": "2026-11-27 10:00:00.000000",
+ "modified": "2026-11-27",
  "modified_by": "Administrator",
  "module": "Setup",
  "name": "Company",
@@ -1156,13 +1156,7 @@
   },
   {
    "read": 1,
-   "report": 1,
-   "role": "HR Manager",
-   "write": 1
-  },
-  {
-   "role": "Desk User",
-   "select": 1
+   "role": "HR Manager"
   }
  ],
  "row_format": "Dynamic",
