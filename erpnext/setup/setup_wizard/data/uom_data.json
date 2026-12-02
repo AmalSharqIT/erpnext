@@ -77,9 +77,21 @@
 		"must_be_whole_number": 1
 	},
 	{
+		"uom_name": "Sack L",
+		"must_be_whole_number": 1
+	},
+	{
+		"uom_name": "Sack S",
+		"must_be_whole_number": 1
+	},
+	{
 		"uom_name": "Set",
 		"must_be_whole_number": 1,
 		"common_code": "SX"
+	},
+	{
+		"uom_name": "Suitcase",
+		"must_be_whole_number": 1
 	},
 	{
 		"uom_name": "Tonne",
