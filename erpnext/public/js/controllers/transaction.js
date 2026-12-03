@@ -2817,7 +2817,7 @@ erpnext.TransactionController = class TransactionController extends erpnext.taxe
 		if (item_codes.length) {
 			return this.frm.call({
 				method: "erpnext.stock.get_item_details.get_item_tax_info",
-				type: "GET",
+				type: "QUERY",
 				args: {
 					doc: me.frm.doc,
 					tax_category: cstr(me.frm.doc.tax_category),
@@ -2888,7 +2888,7 @@ erpnext.TransactionController = class TransactionController extends erpnext.taxe
 		if (item.item_tax_template) {
 			return this.frm.call({
 				method: "erpnext.stock.get_item_details.get_item_tax_map",
-				type: "GET",
+				type: "QUERY",
 				args: {
 					doc: me.frm.doc,
 					tax_template: item.item_tax_template,
@@ -3160,7 +3160,7 @@ erpnext.TransactionController = class TransactionController extends erpnext.taxe
 
 		frappe.call({
 			method: "erpnext.controllers.stock_controller.check_item_quality_inspection",
-			type: "GET",
+			type: "QUERY",
 			args: {
 				doctype: this.frm.doc.doctype,
 				docstatus: this.frm.doc.docstatus,
@@ -3592,7 +3592,7 @@ erpnext.apply_putaway_rule = (frm, purpose = null) => {
 
 	frappe.call({
 		method: "erpnext.stock.doctype.putaway_rule.putaway_rule.apply_putaway_rule",
-		type: "GET",
+		type: "QUERY",
 		args: {
 			doctype: frm.doctype,
 			items: frm.doc.items,
