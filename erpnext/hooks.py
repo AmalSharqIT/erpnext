@@ -510,6 +510,22 @@ doc_events = {
 	"Integration Request": {
 		"validate": "erpnext.accounts.doctype.payment_request.payment_request.validate_payment"
 	},
+	# after the controller's validate and the doctype's own validate hooks above, so the terms see the values they set
+	(
+		"Quotation",
+		"Sales Order",
+		"Delivery Note",
+		"Sales Invoice",
+		"POS Invoice",
+		"Supplier Quotation",
+		"Purchase Order",
+		"Purchase Receipt",
+		"Purchase Invoice",
+		"Material Request",
+		"Request for Quotation",
+	): {
+		"validate": "erpnext.setup.doctype.terms_and_conditions.terms_and_conditions.set_terms",
+	},
 }
 
 # function should expect the variable and doc as arguments
@@ -519,11 +535,9 @@ naming_series_variables = {
 	for variable in naming_series_variables_list
 }
 
-# On cancel event Payment Entry will be exempted and all linked submittable doctype will get cancelled.
-# to maintain data integrity we exempted payment entry. it will un-link when sales invoice get cancelled.
-# if payment entry not in auto cancel exempted doctypes it will cancel payment entry.
 auto_cancel_exempted_doctypes = [
 	"Payment Entry",
+	"Asset Depreciation Schedule",
 ]
 
 scheduler_events = {

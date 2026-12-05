@@ -331,7 +331,7 @@ class WorkOrder(Document):
 		):
 			self.set_required_items(reset_only_qty=len(self.get("required_items")))
 		else:
-			self.set_rate_for_edited_items()
+			self.set_details_for_edited_items()
 
 		self.set_required_item_amounts()
 		self.enable_auto_reserve_stock()
@@ -691,6 +691,8 @@ class WorkOrder(Document):
 			self.wip_warehouse = frappe.get_cached_value("Company", self.company, "default_wip_warehouse")
 		if not self.fg_warehouse:
 			self.fg_warehouse = self.get_default_fg_warehouse()
+		if not self.scrap_warehouse:
+			self.scrap_warehouse = frappe.get_cached_value("Company", self.company, "default_scrap_warehouse")
 
 	def get_default_fg_warehouse(self):
 		return (
@@ -742,9 +744,8 @@ class WorkOrder(Document):
 			self.precision("total_operating_cost"),
 		)
 
-	@staticmethod
-	def set_operation_cost(d, job_card_costs):
-		if not d.hour_rate and d.workstation:
+	def set_operation_cost(self, d, job_card_costs):
+		if d.workstation and (not d.hour_rate or self.has_stale_hour_rate(d)):
 			d.hour_rate = get_hour_rate(d.workstation)
 
 		d.planned_operating_cost = flt(
@@ -754,6 +755,14 @@ class WorkOrder(Document):
 		if actual_cost is None:
 			actual_cost = flt(d.hour_rate) * (flt(d.actual_operation_time) / 60.0)
 		d.actual_operating_cost = flt(actual_cost, d.precision("actual_operating_cost"))
+
+	def has_stale_hour_rate(self, row):
+		"""Workstation changed but the hour rate did not, e.g. through the API."""
+		before = self.get_doc_before_save()
+		previous = before and before.get("operations", {"name": row.name})
+		return bool(previous) and (
+			previous[0].workstation != row.workstation and flt(previous[0].hour_rate) == flt(row.hour_rate)
+		)
 
 	def get_job_card_operating_costs(self):
 		if self.docstatus != 1 or not self.get("operations"):
@@ -2180,17 +2189,19 @@ class WorkOrder(Document):
 
 			self.set_available_qty()
 
-	def set_rate_for_edited_items(self):
-		"""Fetch rate afresh for rows whose item was added or changed by hand."""
+	def set_details_for_edited_items(self):
+		"""Fetch item details and rate afresh for rows whose item was added or changed by hand."""
 		previous = self.get_doc_before_save()
-		previous_items = {d.name: d.item_code for d in previous.required_items} if previous else {}
+		previous_rows = {d.name: d for d in previous.required_items} if previous else {}
 		bom_items = get_bom_items_as_dict(self.bom_no, self.company, fetch_exploded=self.use_multi_level_bom)
-		edited_rows = [d for d in self.get("required_items") if is_edited_item(d, previous_items, bom_items)]
+		edited_rows = [d for d in self.get("required_items") if is_edited_item(d, previous_rows, bom_items)]
 		if not edited_rows:
 			return
 
 		bom_doc = frappe.get_cached_doc("BOM", self.bom_no)
 		for d in edited_rows:
+			if d.item_code:
+				set_item_details(d, previous_rows.get(d.name))
 			d.rate = flt(get_raw_material_rate(d, self, bom_doc), d.precision("rate"))
 
 	def set_required_item_amounts(self):
@@ -3786,10 +3797,22 @@ def split_item_qty(rows, qty, qty_by_row):
 	qty_by_row[rows[-1].name] = remaining_qty
 
 
-def is_edited_item(row, previous_items, bom_items):
-	if row.name in previous_items:
-		return previous_items[row.name] != row.item_code
-	return not row.rate or not find_bom_item(bom_items, row)
+def set_item_details(row, previous_row):
+	details = frappe.get_cached_value(
+		"Item",
+		row.item_code,
+		["item_name", "description", "allow_alternative_item", "include_item_in_manufacturing"],
+		as_dict=True,
+	)
+	# details the form fetched for the new item are kept, the user may have changed its checks
+	if row.item_name != details.item_name or (previous_row and previous_row.item_name == row.item_name):
+		row.update(details)
+
+
+def is_edited_item(row, previous_rows, bom_items):
+	if row.name in previous_rows:
+		return previous_rows[row.name].item_code != row.item_code
+	return not row.rate or not row.item_name or not find_bom_item(bom_items, row)
 
 
 def find_bom_item(item_dict, row):

@@ -432,6 +432,7 @@ class SalesInvoice(SellingController):
 
 		self.allow_write_off_only_on_pos()
 		self.reset_default_field_value("set_warehouse", "items", "warehouse")
+		self.reset_default_field_value("set_target_warehouse", "items", "target_warehouse")
 		self.validate_subcontracted_sales_order()
 		self.validate_scio_self_rm_qty()
 
@@ -3536,10 +3537,10 @@ def get_loyalty_programs(customer: str):
 
 @frappe.whitelist(methods=["POST"])
 def set_loyalty_program(customer: str, loyalty_program: str) -> None:
-	customer_doc = frappe.get_doc("Customer", customer)
-	customer_doc.check_permission("write")
-	customer_doc.loyalty_program = loyalty_program
-	customer_doc.save()
+	if frappe.has_permission("Customer", "write", customer):
+		customer_doc = frappe.get_doc("Customer", customer)
+		customer_doc.loyalty_program = loyalty_program
+		customer_doc.save()
 
 
 @frappe.whitelist()
