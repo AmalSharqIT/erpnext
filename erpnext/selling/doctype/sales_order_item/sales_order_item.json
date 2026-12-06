@@ -891,7 +891,8 @@
    "hidden": 1,
    "label": "quotation_item",
    "no_copy": 1,
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "material_request",
@@ -1064,7 +1065,7 @@
  "idx": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-10-30",
+ "modified": "2026-12-05",
  "modified_by": "Administrator",
  "module": "Selling",
  "name": "Sales Order Item",
