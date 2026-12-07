@@ -2032,6 +2032,10 @@ class SerialandBatchBundle(Document):
 		self.check_future_entries_exists(is_cancelled=True)
 		self.validate_batch_inventory()
 
+		# removing a backdated inward entry can leave later entries negative
+		if self.type_of_transaction == "Inward":
+			self.validate_future_batch_quantity()
+
 	def validate_batch_inventory(self):
 		if not self.has_batch_no:
 			return
@@ -2242,11 +2246,32 @@ class SerialandBatchBundle(Document):
 			child.qty,
 			child.posting_datetime,
 			child.creation,
+			child.parent,
 		)
 		if posting_datetime:
 			query = query.where(child.posting_datetime >= posting_datetime)
 
-		return query.run(as_dict=True)
+		entries = query.run(as_dict=True)
+		self.set_ledger_creation(entries)
+		return entries
+
+	def set_ledger_creation(self, entries):
+		"""Order bundle rows as the ledger does: a bundle saved in draft predates its ledger entry."""
+		if not entries:
+			return
+
+		sle = frappe.qb.DocType("Stock Ledger Entry")
+		ledger_creation = dict(
+			frappe.qb.from_(sle)
+			.select(sle.serial_and_batch_bundle, sle.creation)
+			.where(
+				sle.serial_and_batch_bundle.isin(list({d.parent for d in entries})) & (sle.is_cancelled == 0)
+			)
+			.for_update()
+			.run()
+		)
+		for d in entries:
+			d.creation = ledger_creation.get(d.parent, d.creation)
 
 	def get_sabb_batch_query(self, for_update=True):
 		batches = self.get_unique_batch_nos()
@@ -3145,12 +3170,14 @@ def get_reserved_serial_nos_in_stock(filters, fields, order_by, kwargs, reserved
 
 
 def set_batch_filter(filters, kwargs):
-	if not kwargs.get("batches"):
+	batches = kwargs.get("batches")
+	if not batches:
 		return True
 
-	batches = get_non_expired_batches(kwargs.get("batches"))
-	if not batches:
-		return False
+	if not kwargs.get("include_expired_batches"):
+		batches = get_non_expired_batches(batches)
+		if not batches:
+			return False
 
 	filters["batch_no"] = ("in", batches)
 	return True
