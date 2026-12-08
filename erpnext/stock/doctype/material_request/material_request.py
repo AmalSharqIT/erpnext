@@ -823,7 +823,7 @@ def make_purchase_order(
 		if target_doc.get("doctype") == "Purchase Order" and target_doc.get("supplier"):
 			supplier_items = []
 			for d in target_doc.items:
-				if target_doc.supplier == d.get("supplier"):
+				if not d.get("supplier") or d.get("supplier") == target_doc.supplier:
 					supplier_items.append(d)
 			target_doc.items = supplier_items
 		target_doc.is_subcontracted = is_subcontracted
