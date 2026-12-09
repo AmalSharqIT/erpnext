@@ -2090,6 +2090,14 @@ class TestSalesInvoice(ERPNextTestSuite):
 				cr_note.submit()
 				self.assertEqual([d.sales_person for d in cr_note.sales_team], [sales_person])
 
+			with self.subTest("rate adjustment against the invoice is allowed"):
+				debit_note = make_sales_return(si.name)
+				debit_note.is_return = 0
+				debit_note.is_debit_note = 1
+				debit_note.items[0].qty = 1
+				debit_note.save()
+				self.assertEqual([d.sales_person for d in debit_note.sales_team], [sales_person])
+
 			with self.subTest("sales person newly assigned on the return is rejected"):
 				cr_note = make_sales_return(si.name)
 				cr_note.sales_team = []
@@ -3316,6 +3324,62 @@ class TestSalesInvoice(ERPNextTestSuite):
 		]
 
 		check_gl_entries(self, si.name, expected_gle, "2019-01-30")
+
+	@ERPNextTestSuite.change_settings(
+		"Accounts Settings",
+		{"book_deferred_entries_based_on": "Days", "book_deferred_entries_via_journal_entry": 0},
+	)
+	def test_deferred_revenue_with_service_stop_date_in_processed_period(self):
+		deferred_account = create_account(
+			account_name="Deferred Revenue",
+			parent_account="Current Liabilities - _TC",
+			company="_Test Company",
+		)
+
+		item = create_item("_Test Item for Deferred Accounting")
+		item.enable_deferred_revenue = 1
+		item.item_defaults[0].deferred_revenue_account = deferred_account
+		item.no_of_months = 12
+		item.save()
+
+		si = create_sales_invoice(item=item.name, posting_date="2019-01-01", rate=36500, do_not_submit=True)
+		si.items[0].enable_deferred_revenue = 1
+		si.items[0].service_start_date = "2019-01-01"
+		si.items[0].service_end_date = "2019-12-31"
+		si.items[0].deferred_revenue_account = deferred_account
+		si.save()
+		si.submit()
+
+		def process_deferred_accounting(start_date, end_date):
+			frappe.get_doc(
+				doctype="Process Deferred Accounting",
+				posting_date=end_date,
+				start_date=start_date,
+				end_date=end_date,
+				type="Income",
+				company="_Test Company",
+			).submit()
+
+		process_deferred_accounting("2019-01-01", "2019-03-31")
+
+		si.reload()
+		si.items[0].service_stop_date = "2019-03-31"
+		si.save()
+
+		process_deferred_accounting("2019-04-01", "2019-12-31")
+
+		expected_gle = [
+			[deferred_account, 3100.0, 0.0, "2019-01-31"],
+			["Sales - _TC", 0.0, 3100.0, "2019-01-31"],
+			[deferred_account, 2800.0, 0.0, "2019-02-28"],
+			["Sales - _TC", 0.0, 2800.0, "2019-02-28"],
+			[deferred_account, 3100.0, 0.0, "2019-03-31"],
+			["Sales - _TC", 0.0, 3100.0, "2019-03-31"],
+			[deferred_account, 27500.0, 0.0, "2019-04-01"],
+			["Sales - _TC", 0.0, 27500.0, "2019-04-01"],
+		]
+
+		check_gl_entries(self, si.name, expected_gle, "2019-01-31")
 
 	@ERPNextTestSuite.change_settings(
 		"Accounts Settings", {"automatically_process_deferred_accounting_entry": 0}
@@ -6782,6 +6846,46 @@ class TestSalesInvoice(ERPNextTestSuite):
 			frappe.ValidationError, "Row #2: Asset .* is already added in another row"
 		):
 			si.insert()
+
+	@ERPNextTestSuite.change_settings(
+		"Selling Settings", {"maintain_same_sales_rate": 1, "maintain_same_rate_action": "Stop"}
+	)
+	@ERPNextTestSuite.change_settings(
+		"Accounts Settings", {"over_billing_allowance": 0, "role_allowed_to_over_bill": None}
+	)
+	def test_rate_adjustment_does_not_bill_order_or_delivery_note(self):
+		"""A rate adjustment on a partly billed delivery leaves the rest billable."""
+		from erpnext.accounts.doctype.sales_invoice.sales_invoice import (
+			make_delivery_note as make_delivery_note_from_invoice,
+		)
+		from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
+		from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
+
+		so = make_sales_order(rate=450, qty=2, po_no="PO-RATE-ADJ")
+		dn = make_delivery_note(so.name)
+		dn.submit()
+		si = make_sales_invoice(dn.name)
+		si.items[0].qty = 1
+		si.submit()
+
+		debit_note = frappe.copy_doc(si)
+		debit_note.is_debit_note = 1
+		debit_note.return_against = si.name
+		debit_note.po_no = None
+		debit_note.items[0].rate = debit_note.items[0].price_list_rate = 50
+		debit_note.items[0].discount_percentage = debit_note.items[0].discount_amount = 0
+		debit_note.submit()
+
+		self.assertFalse(debit_note.items[0].so_detail or debit_note.items[0].dn_detail)
+		self.assertEqual(debit_note.po_no, "PO-RATE-ADJ")
+		self.assertEqual(frappe.db.get_value("Sales Order Item", so.items[0].name, "billed_amt"), 450)
+		self.assertEqual(frappe.db.get_value("Delivery Note Item", dn.items[0].name, "billed_amt"), 450)
+		self.assertRaises(frappe.ValidationError, make_delivery_note_from_invoice, debit_note.name)
+
+		rest = make_sales_invoice(dn.name)
+		self.assertEqual(rest.items[0].qty, 1)
+		rest.submit()
+		self.assertEqual(frappe.db.get_value("Sales Order", so.name, "per_billed"), 100)
 
 
 def make_item_for_si(item_code, properties=None):
