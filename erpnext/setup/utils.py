@@ -115,7 +115,7 @@ def get_exchange_rate(from_currency, to_currency, transaction_date=None, args=No
 		return 1
 
 	if args == "for_buying" and not supplier:
-		frappe.throw(_("Supplier is required for buying exchange rate"))
+		frappe.throw(_("Supplier is required to fetch the buying exchange rate"))
 	transaction_date = getdate(transaction_date)
 	if not transaction_date:
 		frappe.throw(_("Invalid transaction date"))
