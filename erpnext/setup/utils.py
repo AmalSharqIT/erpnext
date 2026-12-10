@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 import frappe
 import requests
-from frappe import _
+from frappe import _, cint
 from frappe.permissions import is_system_user
 from frappe.utils import add_days, flt, getdate
 from frappe.utils.data import now_datetime
@@ -73,7 +73,9 @@ def get_stored_exchange_rate(from_currency, to_currency, transaction_date, args=
 		[
 			"official_exchange_rate",
 			"=",
-			frappe.get_value("Supplier", supplier, "use_official_exchange_rate") if supplier else 0,
+			cint(frappe.get_cached_value("Supplier", supplier, "use_official_exchange_rate"))
+			if supplier
+			else 0,
 		],
 		["date", "<=", getdate(transaction_date)],
 		["from_currency", "=", from_currency],
@@ -138,11 +140,11 @@ def get_exchange_rate(from_currency, to_currency, transaction_date=None, args=No
 	if reverse_rate:
 		return 1 / reverse_rate
 
-	frappe.throw(
-		_(
-			"Unable to find exchange rate for {0} to {1} for key date {2}. Please create a Currency Exchange record manually"
-		).format(from_currency, to_currency, transaction_date)
-	)
+		frappe.throw(
+			_(
+				"Unable to find exchange rate for {0} to {1} for key date {2}. Please create a Currency Exchange record manually"
+			).format(from_currency, to_currency, transaction_date)
+		)
 
 	if frappe.get_single_value("Currency Exchange Settings", "disabled"):
 		return 0.00

@@ -130,6 +130,8 @@ COUNTERPART_REFERENCE = {
 
 ADDITIONAL_DISCOUNT_FIELDS = ("apply_discount_on", "additional_discount_percentage", "discount_amount")
 
+BUYING_DOCTYPES = ("Purchase Order", "Purchase Receipt", "Purchase Invoice")
+
 
 class AccountsController(TransactionBase):
 	def get_print_settings(self):
@@ -1225,6 +1227,8 @@ class AccountsController(TransactionBase):
 			transaction_date = self.transaction_date
 
 		if self.meta.get_field("currency"):
+			supplier = self.supplier if self.doctype in BUYING_DOCTYPES else None
+
 			# price list part
 			if buying_or_selling.lower() == "selling":
 				fieldname = "selling_price_list"
@@ -1244,15 +1248,10 @@ class AccountsController(TransactionBase):
 					previous_price_list_currency and previous_price_list_currency != self.price_list_currency
 				):
 					self.plc_conversion_rate = get_exchange_rate(
-						self.price_list_currency, self.company_currency, transaction_date, args
+						self.price_list_currency, self.company_currency, transaction_date, args, supplier
 					)
 
 			# currency
-			supplier = (
-				self.supplier
-				if self.doctype in ["Purchase Order", "Purchase Receipt", "Purchase Invoice"]
-				else None
-			)
 			if not self.currency:
 				self.currency = self.price_list_currency
 				self.conversion_rate = self.plc_conversion_rate
@@ -1272,6 +1271,7 @@ class AccountsController(TransactionBase):
 
 		transaction_date = self.get("posting_date") or self.get("transaction_date")
 		args = "for_buying" if self.meta.get_field("buying_price_list") else "for_selling"
+		supplier = self.supplier if self.doctype in BUYING_DOCTYPES else None
 
 		for currency_field, rate_field in (
 			("currency", "conversion_rate"),
@@ -1281,7 +1281,9 @@ class AccountsController(TransactionBase):
 			if not currency or currency == self.company_currency:
 				continue
 
-			exchange_rate = get_exchange_rate(currency, self.company_currency, transaction_date, args)
+			exchange_rate = get_exchange_rate(
+				currency, self.company_currency, transaction_date, args, supplier
+			)
 			if not exchange_rate:
 				frappe.throw(
 					_(
@@ -2696,8 +2698,9 @@ class AccountsController(TransactionBase):
 
 		advance_paid = flt(self.get("advance_paid"))
 		if advance_paid and self.get("party_account_currency") != self.get("currency"):
+			supplier = self.supplier if self.doctype in BUYING_DOCTYPES else None
 			exchange_rate = get_exchange_rate(
-				self.party_account_currency, self.company_currency, self.transaction_date
+				self.party_account_currency, self.company_currency, self.transaction_date, supplier=supplier
 			)
 			if not exchange_rate:
 				frappe.throw(
