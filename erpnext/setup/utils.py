@@ -63,7 +63,9 @@ def get_pegged_rate(pegged_map, from_currency, to_currency, transaction_date=Non
 	return None
 
 
-def get_stored_exchange_rate(from_currency, to_currency, transaction_date, args=None, checkpoint_date=None, supplier=None):
+def get_stored_exchange_rate(
+	from_currency, to_currency, transaction_date, args=None, checkpoint_date=None, supplier=None
+):
 	"""Return the latest rate from Currency Exchange records, or None if there is none.
 
 	On the same date, a record meant only for the requested side (buying or selling)
@@ -73,7 +75,7 @@ def get_stored_exchange_rate(from_currency, to_currency, transaction_date, args=
 		[
 			"official_exchange_rate",
 			"=",
-			frappe.get_value("Supplier", supplier, "use_official_exchange_rate") if supplier else 0,
+			frappe.get_cached_value("Supplier", supplier, "use_official_exchange_rate") if supplier else 0,
 		],
 		["date", "<=", getdate(transaction_date)],
 		["from_currency", "=", from_currency],
@@ -128,7 +130,9 @@ def get_exchange_rate(from_currency, to_currency, transaction_date=None, args=No
 	if not allow_stale_rates:
 		checkpoint_date = add_days(transaction_date, -currency_settings.get("stale_days"))
 
-	rate = get_stored_exchange_rate(from_currency, to_currency, transaction_date, args, checkpoint_date, supplier)
+	rate = get_stored_exchange_rate(
+		from_currency, to_currency, transaction_date, args, checkpoint_date, supplier
+	)
 	if rate is not None:
 		return rate
 

@@ -2002,7 +2002,9 @@ def make_purchase_order(source_name, selected_items=None, target_doc=None):
 			"Company", filters={"name": target.company}, fieldname=["default_currency"]
 		)
 
-		target.conversion_rate = get_exchange_rate(target.currency, company_currency, args="for_buying")
+		target.conversion_rate = get_exchange_rate(
+			target.currency, company_currency, args="for_buying", supplier=supplier
+		)
 
 		target.apply_discount_on = ""
 		target.additional_discount_percentage = 0.0
