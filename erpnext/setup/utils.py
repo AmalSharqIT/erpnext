@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 import frappe
 import requests
-from frappe import _, cint
+from frappe import _
 from frappe.permissions import is_system_user
 from frappe.utils import add_days, flt, getdate
 from frappe.utils.data import now_datetime
@@ -63,7 +63,9 @@ def get_pegged_rate(pegged_map, from_currency, to_currency, transaction_date=Non
 	return None
 
 
-def get_stored_exchange_rate(from_currency, to_currency, transaction_date, args=None, checkpoint_date=None, supplier=None):
+def get_stored_exchange_rate(
+	from_currency, to_currency, transaction_date, args=None, checkpoint_date=None, supplier=None
+):
 	"""Return the latest rate from Currency Exchange records, or None if there is none.
 
 	On the same date, a record meant only for the requested side (buying or selling)
@@ -73,9 +75,7 @@ def get_stored_exchange_rate(from_currency, to_currency, transaction_date, args=
 		[
 			"official_exchange_rate",
 			"=",
-			cint(frappe.get_cached_value("Supplier", supplier, "use_official_exchange_rate"))
-			if supplier
-			else 0,
+			frappe.get_cached_value("Supplier", supplier, "use_official_exchange_rate") if supplier else 0,
 		],
 		["date", "<=", getdate(transaction_date)],
 		["from_currency", "=", from_currency],
@@ -128,7 +128,9 @@ def get_exchange_rate(from_currency, to_currency, transaction_date=None, args=No
 	if not allow_stale_rates:
 		checkpoint_date = add_days(transaction_date, -currency_settings.get("stale_days"))
 
-	rate = get_stored_exchange_rate(from_currency, to_currency, transaction_date, args, checkpoint_date, supplier)
+	rate = get_stored_exchange_rate(
+		from_currency, to_currency, transaction_date, args, checkpoint_date, supplier
+	)
 	if rate is not None:
 		return rate
 
@@ -140,11 +142,11 @@ def get_exchange_rate(from_currency, to_currency, transaction_date=None, args=No
 	if reverse_rate:
 		return 1 / reverse_rate
 
-		frappe.throw(
-			_(
-				"Unable to find exchange rate for {0} to {1} for key date {2}. Please create a Currency Exchange record manually"
-			).format(from_currency, to_currency, transaction_date)
-		)
+	frappe.throw(
+		_(
+			"Unable to find exchange rate for {0} to {1} for key date {2}. Please create a Currency Exchange record manually"
+		).format(from_currency, to_currency, transaction_date)
+	)
 
 	if frappe.get_single_value("Currency Exchange Settings", "disabled"):
 		return 0.00

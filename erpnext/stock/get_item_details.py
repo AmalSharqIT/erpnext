@@ -1727,7 +1727,7 @@ def validate_conversion_rate(ctx: ItemDetailsCtx, meta):
 				exchange_rate_side,
 				ctx.supplier if (ctx.parenttype or ctx.doctype) in purchase_doctypes else None,
 			)
-			or 1
+			or 1.0
 		)
 
 	# validate currency conversion rate
@@ -2108,7 +2108,7 @@ def get_price_list_currency_and_exchange_rate(ctx: ItemDetailsCtx):
 				ctx.transaction_date,
 				ctx.exchange_rate,
 				ctx.supplier if (ctx.parenttype or ctx.doctype) in purchase_doctypes else None,
-)
+			)
 			or plc_conversion_rate
 		)
 

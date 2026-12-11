@@ -2896,7 +2896,7 @@ def get_orders_to_be_billed(
 			company_currency,
 			posting_date,
 			supplier=party if party_type == "Supplier" else None,
-)
+		)
 		order_list.append(d)
 
 	return order_list
@@ -3133,7 +3133,7 @@ def get_reference_details(
 				party_account_currency,
 				company_currency,
 				ref_doc.get("posting_date"),
-				supplier=party if party_type == "Supplier" else ref_doc.get("supplier"),
+				supplier=party if party_type == "Supplier" else None,
 			)
 
 		if reference_doctype in ("Sales Invoice", "Purchase Invoice"):
