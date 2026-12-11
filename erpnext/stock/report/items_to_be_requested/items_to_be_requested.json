@@ -8,7 +8,7 @@
  "doctype": "Report", 
  "idx": 3, 
  "is_standard": "Yes", 
- "modified": "2026-12-09 12:00:00.000000", 
+ "modified": "2026-12-09", 
  "modified_by": "Administrator", 
  "module": "Stock", 
  "name": "Items To Be Requested", 
@@ -18,16 +18,7 @@
  "report_type": "Script Report", 
  "roles": [
   {
-   "role": "Purchase Manager"
-  }, 
-  {
-   "role": "Stock Manager"
-  }, 
-  {
-   "role": "Stock User"
-  }, 
-  {
-   "role": "Purchase User"
+   "role": "System Manager"
   }
  ]
 }

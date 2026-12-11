@@ -29,13 +29,7 @@
  "report_type": "Query Report", 
  "roles": [
   {
-   "role": "Accounts User"
-  }, 
-  {
-   "role": "Accounts Manager"
-  }, 
-  {
-   "role": "Auditor"
+   "role": "System Manager"
   }
  ]
 }

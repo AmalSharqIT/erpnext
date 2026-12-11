@@ -20,5 +20,9 @@
  "ref_doctype": "GL Entry",
  "report_name": "UAE VAT 201",
  "report_type": "Script Report",
- "roles": []
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ]
 }
