@@ -3,6 +3,7 @@
  "add_translate_data": 0,
  "columns": [],
  "creation": "2013-06-13 18:45:01",
+ "description": "Purchase order quantity and amount per month, quarter, half-year or year of a fiscal year, by item, supplier, group or project. Fixed fiscal-year layout, unlike Purchase Analytics.",
  "disabled": 0,
  "docstatus": 0,
  "doctype": "Report",

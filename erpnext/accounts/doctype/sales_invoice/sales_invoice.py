@@ -72,7 +72,10 @@ from erpnext.assets.doctype.asset.depreciation import (
 	reverse_depreciation_entry_made_on_disposal,
 )
 from erpnext.assets.doctype.asset_activity.asset_activity import add_asset_activity
-from erpnext.controllers.accounts_controller import validate_account_head
+from erpnext.controllers.accounts_controller import (
+	validate_account_head,
+	validate_account_is_not_party_account,
+)
 from erpnext.controllers.selling_controller import SellingController
 from erpnext.projects.doctype.timesheet.timesheet import get_projectwise_timesheet_data
 from erpnext.setup.doctype.company.company import update_company_current_month_sales
@@ -525,6 +528,7 @@ class SalesInvoice(SellingController):
 	def validate_income_account(self):
 		for item in self.get("items"):
 			validate_account_head(item.idx, item.income_account, self.company, _("Income"))
+			validate_account_is_not_party_account(item.idx, item.income_account, _("Income"))
 
 	def before_save(self):
 		self.set_paid_amount()
@@ -1356,11 +1360,28 @@ class SalesInvoice(SellingController):
 				if frappe.get_value("Customer", self.customer, value[0]):
 					continue
 
+				no_dn_rows = self.get_rows_without_delivery_note() if key == "Delivery Note" else set()
+
 				for d in self.get("items"):
+					if d.so_detail in no_dn_rows:
+						continue
 					if d.item_code and not d.get(key.lower().replace(" ", "_")) and not self.get(value[1]):
 						msgprint(
 							_("{0} is mandatory for Item {1}").format(key, d.item_code), raise_exception=1
 						)
+
+	def get_rows_without_delivery_note(self):
+		"""Sales Order rows that never reach a Delivery Note: drop-ship rows."""
+		so_details = [d.so_detail for d in self.get("items") if d.so_detail]
+		if not so_details:
+			return set()
+		return set(
+			frappe.get_all(
+				"Sales Order Item",
+				filters={"name": ("in", so_details), "delivered_by_supplier": 1},
+				pluck="name",
+			)
+		)
 
 	def validate_proj_cust(self):
 		"""check for does customer belong to same project as entered.."""
@@ -2259,19 +2280,18 @@ class SalesInvoice(SellingController):
 
 	def make_pos_gl_entries(self, gl_entries):
 		if cint(self.is_pos):
-			skip_change_gl_entries = not cint(
-				frappe.get_single_value("POS Settings", "post_change_gl_entries")
-			)
+			change_payment = self.get_payment_to_net_change_from()
 
 			for payment_mode in self.payments:
-				if skip_change_gl_entries and payment_mode.account == self.account_for_change_amount:
-					payment_mode.base_amount -= flt(self.base_change_amount)
+				base_amount = payment_mode.base_amount
+				if payment_mode is change_payment:
+					base_amount -= flt(self.base_change_amount)
 
 				against_voucher = self.name
 				if self.is_return and self.return_against and not self.update_outstanding_for_self:
 					against_voucher = self.return_against
 
-				if payment_mode.base_amount:
+				if base_amount:
 					# POS, make payment entries
 					gl_entries.append(
 						self.get_gl_dict(
@@ -2280,8 +2300,8 @@ class SalesInvoice(SellingController):
 								"party_type": "Customer",
 								"party": self.customer,
 								"against": payment_mode.account,
-								"credit": payment_mode.base_amount,
-								"credit_in_account_currency": payment_mode.base_amount
+								"credit": base_amount,
+								"credit_in_account_currency": base_amount
 								if self.party_account_currency == self.company_currency
 								else payment_mode.amount,
 								"credit_in_transaction_currency": payment_mode.amount,
@@ -2300,8 +2320,8 @@ class SalesInvoice(SellingController):
 							{
 								"account": payment_mode.account,
 								"against": self.customer,
-								"debit": payment_mode.base_amount,
-								"debit_in_account_currency": payment_mode.base_amount
+								"debit": base_amount,
+								"debit_in_account_currency": base_amount
 								if payment_mode_account_currency == self.company_currency
 								else payment_mode.amount,
 								"debit_in_transaction_currency": payment_mode.amount,
@@ -2312,8 +2332,17 @@ class SalesInvoice(SellingController):
 						)
 					)
 
-			if not skip_change_gl_entries:
+			if not change_payment:
 				gl_entries.extend(self.get_gle_for_change_amount())
+
+	def get_payment_to_net_change_from(self):
+		if cint(frappe.get_single_value("POS Settings", "post_change_gl_entries")):
+			return None
+
+		return next(
+			(payment for payment in self.payments if payment.account == self.account_for_change_amount),
+			None,
+		)
 
 	def get_gle_for_change_amount(self) -> list[dict]:
 		if not self.change_amount:
@@ -2905,8 +2934,20 @@ def get_list_context(context=None):
 @frappe.whitelist()
 def get_bank_cash_account(mode_of_payment, company):
 	frappe.has_permission("Company", "select", company, throw=True)
-	frappe.has_permission("Mode of Payment", "select", mode_of_payment, throw=True)
-	return get_mode_of_payment_account(mode_of_payment, company)
+	check_mode_of_payment_permission(mode_of_payment)
+	result = get_mode_of_payment_account(mode_of_payment, company)
+	frappe.has_permission("Account", "select", result["account"], throw=True)
+	return result
+
+
+def check_mode_of_payment_permission(mode_of_payment: str) -> None:
+	if not frappe.get_list("Mode of Payment", filters={"name": mode_of_payment}, pluck="name", limit=1):
+		frappe.throw(
+			_("You do not have permission to select Mode of Payment {0}").format(
+				frappe.bold(mode_of_payment)
+			),
+			frappe.PermissionError,
+		)
 
 
 def get_mode_of_payment_account(mode_of_payment, company):

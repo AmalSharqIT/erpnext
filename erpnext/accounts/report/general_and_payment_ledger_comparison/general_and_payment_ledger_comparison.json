@@ -2,6 +2,7 @@
  "add_total_row": 0,
  "columns": [],
  "creation": "2023-08-02 17:30:29.494907",
+ "description": "Receivable and payable vouchers whose outstanding amount differs between the General Ledger and the Payment Ledger. A data consistency check.",
  "disabled": 0,
  "docstatus": 0,
  "doctype": "Report",

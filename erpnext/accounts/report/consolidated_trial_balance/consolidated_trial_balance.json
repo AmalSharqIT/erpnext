@@ -3,6 +3,7 @@
  "add_translate_data": 0,
  "columns": [],
  "creation": "2025-09-03 00:53:22.230646",
+ "description": "Trial Balance combined across companies of a group, converted to one reporting currency with a foreign currency translation reserve.",
  "disabled": 0,
  "docstatus": 0,
  "doctype": "Report",

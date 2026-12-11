@@ -2,6 +2,7 @@
  "add_total_row": 0, 
  "apply_user_permissions": 1, 
  "creation": "2016-08-24 05:47:09.931202", 
+ "description": "Income, expense and gross profit or loss per cost center, project or accounting dimension for a period.",
  "disabled": 0, 
  "docstatus": 0, 
  "doctype": "Report", 
