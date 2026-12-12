@@ -536,6 +536,7 @@
    "label": "Exchange Rate",
    "oldfieldname": "conversion_rate",
    "oldfieldtype": "Currency",
+   "permlevel": 2,
    "precision": "9",
    "print_hide": 1
   },
@@ -1729,7 +1730,7 @@
  "is_submittable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-11-15",
+ "modified": "2026-12-12",
  "modified_by": "Administrator",
  "module": "Accounts",
  "name": "Purchase Invoice",
@@ -1775,6 +1776,21 @@
    "read": 1,
    "role": "Accounts Manager",
    "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Accounts User"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Accounts Manager"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Auditor"
   },
   {
    "role": "Manufacturing Manager",
