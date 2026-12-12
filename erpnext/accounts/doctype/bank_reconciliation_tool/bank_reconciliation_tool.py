@@ -242,7 +242,12 @@ def create_journal_entry_bts(
 
 	# convert transaction amount to company currency
 	if is_multi_currency:
-		exc_rate = get_exchange_rate(bank_transaction.currency, company_default_currency, posting_date)
+		exc_rate = get_exchange_rate(
+			bank_transaction.currency,
+			company_default_currency,
+			posting_date,
+			supplier=party if party_type == "Supplier" else None,
+		)
 		withdrawal_in_company_currency = flt(exc_rate * abs(bank_transaction.withdrawal))
 		deposit_in_company_currency = flt(exc_rate * abs(bank_transaction.deposit))
 	else:
@@ -251,7 +256,12 @@ def create_journal_entry_bts(
 
 	# if second account is of foreign currency, convert and set debit and credit fields.
 	if second_account_currency != company_default_currency:
-		exc_rate = get_exchange_rate(second_account_currency, company_default_currency, posting_date)
+		exc_rate = get_exchange_rate(
+			second_account_currency,
+			company_default_currency,
+			posting_date,
+			supplier=party if party_type == "Supplier" else None,
+		)
 		if not exc_rate:
 			if frappe.get_single_value("Currency Exchange Settings", "disabled"):
 				frappe.throw(
@@ -297,7 +307,12 @@ def create_journal_entry_bts(
 
 	# if company account is of foreign currency, convert and set debit and credit fields.
 	if company_account_currency != company_default_currency:
-		exc_rate = get_exchange_rate(company_account_currency, company_default_currency, posting_date)
+		exc_rate = get_exchange_rate(
+			company_account_currency,
+			company_default_currency,
+			posting_date,
+			supplier=party if party_type == "Supplier" else None,
+		)
 		company_account_dict.update(
 			{
 				"exchange_rate": exc_rate,
@@ -1057,12 +1072,22 @@ def set_multi_currency_amounts(pe):
 	pe.source_exchange_rate = (
 		1.0
 		if pe.paid_from_account_currency == company_currency
-		else get_exchange_rate(pe.paid_from_account_currency, company_currency, pe.posting_date)
+		else get_exchange_rate(
+			pe.paid_from_account_currency,
+			company_currency,
+			pe.posting_date,
+			supplier=pe.party if pe.party_type == "Supplier" else None,
+		)
 	)
 	pe.target_exchange_rate = (
 		1.0
 		if pe.paid_to_account_currency == company_currency
-		else get_exchange_rate(pe.paid_to_account_currency, company_currency, pe.posting_date)
+		else get_exchange_rate(
+			pe.paid_to_account_currency,
+			company_currency,
+			pe.posting_date,
+			supplier=pe.party if pe.party_type == "Supplier" else None,
+		)
 	)
 
 	# derive the party-side amount from the authoritative bank-side amount; Payment Entry books any

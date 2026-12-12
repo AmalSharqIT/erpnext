@@ -1065,6 +1065,8 @@ class JournalEntry(AccountsController):
 						d.debit,
 						d.credit,
 						d.exchange_rate,
+						d.party_type,
+						d.party,
 					)
 
 			if not d.exchange_rate:
@@ -1544,6 +1546,8 @@ def get_payment_entry(ref_doc, args):
 			ref_doc.company,
 			ref_doc.doctype,
 			ref_doc.name,
+			party_type=args.get("party_type"),
+			party=ref_doc.get(args.get("party_type").lower()),
 		)
 
 	je = frappe.new_doc("Journal Entry")
@@ -1580,6 +1584,8 @@ def get_payment_entry(ref_doc, args):
 			bank_account["account"],
 			bank_account["account_currency"],
 			ref_doc.company,
+			party_type=args.get("party_type"),
+			party=ref_doc.get(args.get("party_type").lower()),
 		)
 
 	bank_row.cost_center = cost_center
@@ -1721,7 +1727,9 @@ def get_party_account_and_currency(company, party_type, party):
 
 
 @frappe.whitelist()
-def get_account_details_and_party_type(account, date, company, debit=None, credit=None, exchange_rate=None):
+def get_account_details_and_party_type(
+	account, date, company, debit=None, credit=None, exchange_rate=None, party=None
+):
 	"""Returns dict of account details and party type to be set in Journal Entry on selection of account."""
 	frappe.has_permission("Account", doc=account, throw=True)
 
@@ -1757,6 +1765,8 @@ def get_account_details_and_party_type(account, date, company, debit=None, credi
 			debit=debit,
 			credit=credit,
 			exchange_rate=exchange_rate,
+			party_type=party_type,
+			party=party,
 		),
 	}
 
@@ -1778,6 +1788,8 @@ def get_exchange_rate(
 	debit=None,
 	credit=None,
 	exchange_rate=None,
+	party_type=None,
+	party=None,
 ):
 	# Ensure exchange_rate is always numeric to avoid calculation errors
 	if isinstance(exchange_rate, str):
@@ -1805,7 +1817,12 @@ def get_exchange_rate(
 		# The date used to retreive the exchange rate here is the date passed
 		# in as an argument to this function.
 		elif (not flt(exchange_rate) or flt(exchange_rate) == 1) and account_currency and posting_date:
-			exchange_rate = _get_exchange_rate(account_currency, company_currency, posting_date)
+			exchange_rate = _get_exchange_rate(
+				account_currency,
+				company_currency,
+				posting_date,
+				supplier=party if party_type == "Supplier" else None,
+			)
 	else:
 		exchange_rate = 1
 

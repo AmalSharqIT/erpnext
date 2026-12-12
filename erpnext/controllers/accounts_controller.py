@@ -3435,22 +3435,35 @@ class AccountsController(TransactionBase):
 
 		# Calculate exchange rates if necessary
 		if multi_currency:
+			# whichever side of the party link is a Supplier decides official vs. normal rate
+			supplier = (
+				secondary_party
+				if secondary_party_type == "Supplier"
+				else primary_party
+				if primary_party_type == "Supplier"
+				else None
+			)
+
 			# Exchange rates for primary and secondary accounts
 			exc_rate_primary_to_default = (
 				1
 				if primary_account_currency == default_currency
-				else get_exchange_rate(primary_account_currency, default_currency, self.posting_date)
+				else get_exchange_rate(
+					primary_account_currency, default_currency, self.posting_date, supplier=supplier
+				)
 			)
 			exc_rate_secondary_to_default = (
 				1
 				if secondary_account_currency == default_currency
-				else get_exchange_rate(secondary_account_currency, default_currency, self.posting_date)
+				else get_exchange_rate(
+					secondary_account_currency, default_currency, self.posting_date, supplier=supplier
+				)
 			)
 			exc_rate_secondary_to_primary = (
 				1
 				if secondary_account_currency == primary_account_currency
 				else get_exchange_rate(
-					secondary_account_currency, primary_account_currency, self.posting_date
+					secondary_account_currency, primary_account_currency, self.posting_date, supplier=supplier
 				)
 			)
 

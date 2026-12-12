@@ -1450,7 +1450,12 @@ class JournalTaxWithholding(TaxWithholdingController):
 
 		account_currency = get_account_currency(account_head)
 		company_currency = frappe.get_cached_value("Company", self.doc.company, "default_currency")
-		exchange_rate = _get_exchange_rate(account_currency, company_currency, self.doc.posting_date)
+		exchange_rate = _get_exchange_rate(
+			account_currency,
+			company_currency,
+			self.doc.posting_date,
+			supplier=self.party if self.party_type == "Supplier" else None,
+		)
 
 		tax_amount = flt(tax_amount, self.precision)
 		tax_amount_in_account_currency = flt(tax_amount / exchange_rate, self.precision)

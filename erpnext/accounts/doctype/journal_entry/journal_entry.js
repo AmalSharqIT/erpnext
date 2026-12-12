@@ -508,6 +508,11 @@ frappe.ui.form.on("Journal Entry Account", {
 				},
 			});
 		}
+		// the supplier decides official vs. normal exchange rate, so refetch it
+		if (d.account) {
+			d.exchange_rate = 0;
+			erpnext.journal_entry.set_exchange_rate(frm, cdt, cdn);
+		}
 	},
 
 	account: function (frm, dt, dn) {
@@ -617,6 +622,8 @@ $.extend(erpnext.journal_entry, {
 					debit: flt(row.debit_in_account_currency),
 					credit: flt(row.credit_in_account_currency),
 					exchange_rate: row.exchange_rate,
+					party_type: row.party_type,
+					party: row.party,
 				},
 				callback: function (r) {
 					if (r.message) {
@@ -766,6 +773,7 @@ $.extend(erpnext.journal_entry, {
 					company: frm.doc.company,
 					debit: flt(d.debit_in_account_currency),
 					credit: flt(d.credit_in_account_currency),
+					party: d.party,
 				},
 				callback: function (r) {
 					if (r.message) {
