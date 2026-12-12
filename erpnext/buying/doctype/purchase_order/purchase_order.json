@@ -958,7 +958,8 @@
    "label": "Inter Company Order Reference",
    "no_copy": 1,
    "options": "Sales Order",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "remarks",
@@ -1382,7 +1383,7 @@
  "idx": 105,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-16",
+ "modified": "2026-12-11",
  "modified_by": "Administrator",
  "module": "Buying",
  "name": "Purchase Order",
