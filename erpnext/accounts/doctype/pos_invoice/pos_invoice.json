@@ -1637,7 +1637,7 @@
  "icon": "receipt-text",
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-11 13:00:00.000000",
+ "modified": "2026-12-11",
  "modified_by": "Administrator",
  "module": "Accounts",
  "name": "POS Invoice",
@@ -1675,11 +1675,6 @@
    "read": 1,
    "role": "Accounts Manager",
    "write": 1
-  },
-  {
-   "permlevel": 1,
-   "read": 1,
-   "role": "All"
   },
   {
    "read": 1,
