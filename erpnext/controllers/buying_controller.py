@@ -6,7 +6,6 @@ import json
 from collections import defaultdict
 
 import frappe
-from erpriva.utils import has_doctype_permlevel
 from frappe import ValidationError, _, msgprint
 from frappe.contacts.doctype.address.address import render_address
 from frappe.query_builder.functions import Abs, Coalesce, Sum
