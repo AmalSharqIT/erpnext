@@ -1317,6 +1317,38 @@ class TestAsset(AssetSetup):
 
 		self.assertFalse(frappe.db.get_value("Asset", asset.name, "journal_entry_for_scrap"))
 
+	def test_accounts_user_can_submit_and_cancel_asset_with_receipt_movement(self):
+		from erpnext.assets.doctype.asset_movement.test_asset_movement import create_asset_movement
+
+		accounts_user = make_fenced_user("asset-au@example.com", ["Accounts User"])
+		with as_user(accounts_user):
+			asset = create_asset(submit=1)
+			movement = frappe.db.get_value("Asset Movement Item", {"asset": asset.name}, "parent")
+			self.assertEqual(frappe.db.get_value("Asset Movement", movement, "docstatus"), 1)
+
+			asset.cancel()
+
+		self.assertEqual(frappe.db.get_value("Asset", asset.name, "docstatus"), 2)
+		self.assertEqual(frappe.db.get_value("Asset Movement", movement, "docstatus"), 2)
+
+		# movements made by a user still need Asset Movement rights: a Receipt shared with
+		# another asset, and a Transfer of this asset alone
+		for purpose, shared in (("Receipt", True), ("Transfer", False)):
+			asset, other_asset = create_asset(submit=1), create_asset(submit=1)
+			moved_assets = [asset.name, other_asset.name] if shared else [asset.name]
+			movement = create_asset_movement(
+				purpose=purpose,
+				company="_Test Company",
+				assets=[{"asset": name, "target_location": "Test Location 2"} for name in moved_assets],
+			)
+			asset.reload()
+			with as_user(accounts_user):
+				self.assertRaises(frappe.PermissionError, asset.cancel)
+
+			self.assertEqual(frappe.db.get_value("Asset Movement", movement.name, "docstatus"), 1, purpose)
+			for name in moved_assets:
+				self.assertEqual(frappe.db.get_value("Asset", name, "location"), "Test Location 2", purpose)
+
 	def test_cwip_asset_is_capitalised_after_a_missed_daily_run(self):
 		from erpnext.assets.doctype.asset.asset import make_post_gl_entry
 
@@ -2216,6 +2248,37 @@ class TestDepreciationBasics(AssetSetup):
 		asset_depr_schedule_doc_3 = get_asset_depr_schedule_doc(asset.name, "Active", "Test Finance Book 3")
 		asset_depr_schedule_doc_3.clear()
 		self.assertEqual(len(asset_depr_schedule_doc_3.get("depreciation_schedule")), 0)
+
+	def test_post_depreciation_entries_for_other_finance_books_after_first_book_ends(self):
+		asset = create_asset(item_code="Macbook Pro", available_for_use_date="2019-12-31", do_not_save=1)
+
+		asset.calculate_depreciation = 1
+		for finance_book, total_number_of_depreciations in (
+			("Test Finance Book 1", 3),
+			("Test Finance Book 2", 6),
+		):
+			asset.append(
+				"finance_books",
+				{
+					"finance_book": finance_book,
+					"depreciation_method": "Straight Line",
+					"frequency_of_depreciation": 1,
+					"total_number_of_depreciations": total_number_of_depreciations,
+					"expected_value_after_useful_life": 10000,
+					"depreciation_start_date": "2020-01-31",
+				},
+			)
+		asset.submit()
+
+		post_depreciation_entries(date="2020-03-31")
+		asset.load_from_db()
+		self.assertEqual(asset.status, "Fully Depreciated")
+
+		post_depreciation_entries(date="2020-06-30")
+
+		depr_schedule = get_depr_schedule(asset.name, "Active", "Test Finance Book 2")
+		self.assertEqual(len(depr_schedule), 6)
+		self.assertTrue(all(d.journal_entry for d in depr_schedule))
 
 	def test_depreciation_schedules_are_set_up_for_multiple_finance_books(self):
 		asset = create_asset(item_code="Macbook Pro", available_for_use_date="2019-12-31", do_not_save=1)
