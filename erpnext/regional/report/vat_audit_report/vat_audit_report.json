@@ -11,7 +11,7 @@
  "filters": [],
  "idx": 0,
  "is_standard": "Yes",
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-09",
  "modified_by": "Administrator",
  "module": "Regional",
  "name": "VAT Audit Report",
@@ -20,5 +20,9 @@
  "ref_doctype": "GL Entry",
  "report_name": "VAT Audit Report",
  "report_type": "Script Report",
- "roles": []
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ]
 }
