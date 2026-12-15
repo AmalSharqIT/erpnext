@@ -819,6 +819,7 @@ def make_purchase_order(
 		args = json.loads(args)
 
 	mapped_qty_by_item = get_qty_already_mapped(target_doc, "material_request_item", "stock_qty")
+	supplier = args.get("supplier") or frappe.parse_json(target_doc or {}).get("supplier")
 
 	is_subcontracted = (
 		frappe.db.get_value("Material Request", source_name, "material_request_type") == "Subcontracting"
@@ -827,12 +828,6 @@ def make_purchase_order(
 	requested_qty = args.get("requested_qty") or {}
 
 	def postprocess(source, target_doc):
-		if target_doc.get("doctype") == "Purchase Order" and target_doc.get("supplier"):
-			supplier_items = []
-			for d in target_doc.items:
-				if not d.get("supplier") or d.get("supplier") == target_doc.supplier:
-					supplier_items.append(d)
-			target_doc.items = supplier_items
 		target_doc.is_subcontracted = is_subcontracted
 		if args.get("supplier"):
 			target_doc.supplier = args.get("supplier")
@@ -852,7 +847,7 @@ def make_purchase_order(
 
 		qty = (d.ordered_qty or d.received_qty) + flt(mapped_qty_by_item.get(d.name, 0))
 
-		return qty < d.stock_qty and child_filter
+		return qty < d.stock_qty and child_filter and (not supplier or d.supplier == supplier)
 
 	def generate_field_map():
 		field_map = [
