@@ -464,6 +464,22 @@ class TestPurchaseReceipt(ERPNextTestSuite):
 		pr.get("items")[0].rejected_warehouse = pr.get("items")[0].warehouse
 		self.assertRaises(frappe.ValidationError, pr.save)
 
+	def test_same_serial_no_in_accepted_and_rejected_warehouse(self):
+		item_code = make_item("_Test Serial Item Accepted And Rejected", {"has_serial_no": 1}).name
+		pr = make_purchase_receipt(
+			item_code=item_code,
+			qty=1,
+			rejected_qty=1,
+			rejected_warehouse="_Test Rejected Warehouse - _TC",
+			do_not_submit=1,
+		)
+		pr.items[0].use_serial_batch_fields = 1
+		pr.items[0].serial_no = "SN-ACC-REJ-0001"
+		pr.items[0].rejected_serial_no = "SN-ACC-REJ-0001"
+		pr.save()
+
+		self.assertRaises(SerialNoDuplicateError, pr.submit)
+
 	def test_rejected_serial_no(self):
 		pr = frappe.copy_doc(self.globalTestRecords["Purchase Receipt"][0])
 		pr.get("items")[0].item_code = "_Test Serialized Item With Series"
@@ -2440,6 +2456,42 @@ class TestPurchaseReceipt(ERPNextTestSuite):
 		pr.posting_time = "10:30:00"
 		pr.submit()
 		self.assertEqual(pr.items[0].valuation_rate, 13.37)
+
+	def test_purchase_invoice_from_internal_receipt_links_its_sales_invoice(self):
+		from erpnext.accounts.doctype.sales_invoice.test_sales_invoice import setup_accounts
+		from erpnext.stock.doctype.delivery_note.delivery_note import (
+			make_inter_company_purchase_receipt,
+			make_sales_invoice,
+		)
+		from erpnext.stock.doctype.delivery_note.test_delivery_note import create_delivery_note
+
+		setup_accounts()
+		company = "_Test Company with perpetual inventory"
+		receipt = make_purchase_receipt(warehouse="Stores - TCP1", company=company, qty=5)
+		dn = create_delivery_note(
+			item_code=receipt.items[0].item_code,
+			company=company,
+			customer="_Test Internal Customer 2",
+			cost_center="Main - TCP1",
+			expense_account="Cost of Goods Sold - TCP1",
+			qty=5,
+			rate=100,
+			warehouse="Stores - TCP1",
+			target_warehouse="Work In Progress - TCP1",
+		)
+		si = make_sales_invoice(dn.name)
+		si.submit()
+
+		pr = make_inter_company_purchase_receipt(dn.name)
+		pr.items[0].update({"from_warehouse": "Work In Progress - TCP1", "warehouse": "Stores - TCP1"})
+		pr.submit()
+
+		pi = make_purchase_invoice(pr.name)
+		pi.submit()
+
+		self.assertEqual(pi.inter_company_invoice_reference, si.name)
+		self.assertEqual(pi.items[0].sales_invoice_item, si.items[0].name)
+		self.assertEqual(frappe.db.get_value("Purchase Receipt", pr.name, "per_billed"), 100)
 
 	def test_lcv_for_internal_transfer(self):
 		from erpnext.stock.doctype.delivery_note.delivery_note import make_inter_company_purchase_receipt

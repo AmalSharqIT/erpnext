@@ -1835,30 +1835,27 @@ class StockController(AccountsController):
 		if not frappe.db.get_single_value("Stock Settings", "enable_stock_reservation"):
 			return
 
-		if self.doctype not in ["Delivery Note", "Sales Invoice", "Stock Entry", "Stock Reconciliation"]:
+		if self.doctype not in [
+			"Delivery Note",
+			"Sales Invoice",
+			"Stock Entry",
+			"Stock Reconciliation",
+			"Purchase Receipt",
+			"Purchase Invoice",
+		]:
 			return
 
-		outward_keys = self.get_outward_batch_keys()
-		if not outward_keys:
+		outward_rows = self.get_outward_batch_rows()
+		if not outward_rows:
 			return
 
-		reference_fields = {
-			"Sales Invoice": ["sales_order"],
-			"Delivery Note": ["against_sales_order"],
-			"Stock Entry": ["work_order", "subcontracting_inward_order"],
-		}.get(self.doctype, [])
-
-		items = self.items
-		if self.doctype == "Stock Entry":
-			items = [self]
-
-		own_vouchers = {item.get(field) for item in items for field in reference_fields if item.get(field)}
+		own_vouchers = self.get_own_vouchers(outward_rows)
 
 		outstanding_qty = defaultdict(float)
 		reservations = defaultdict(list)
-		for row in self.get_reserved_batches([batch_no for batch_no, warehouse in outward_keys]):
+		for row in self.get_reserved_batches([batch_no for batch_no, warehouse in outward_rows]):
 			key = (row.batch_no, row.warehouse)
-			if row.voucher_no in own_vouchers or key not in outward_keys:
+			if key not in outward_rows or row.voucher_no in own_vouchers[key]:
 				continue
 
 			outstanding = flt(row.qty) - flt(row.delivered_qty)
@@ -1897,27 +1894,60 @@ class StockController(AccountsController):
 				title=_("Reserved Batch Conflict"),
 			)
 
-	def get_outward_batch_keys(self):
-		"""(batch, warehouse) pairs the voucher reduces, net of its inward entries."""
+	def get_own_vouchers(self, outward_rows):
+		"""Per (batch, warehouse) pair, the orders every row taking it belongs to: their reservations are the voucher's own."""
+		reference_fields = {
+			"Sales Invoice": ["sales_order"],
+			"Delivery Note": ["against_sales_order"],
+			"Stock Entry": ["work_order", "subcontracting_inward_order"],
+		}.get(self.doctype, [])
+
+		if self.doctype == "Stock Entry":
+			doc_vouchers = {self.get(field) for field in reference_fields if self.get(field)}
+			return dict.fromkeys(outward_rows, doc_vouchers)
+
+		row_vouchers = {
+			item.name: {item.get(field) for field in reference_fields if item.get(field)}
+			for item in self.items
+		}
+		for packed_item in self.get("packed_items") or []:
+			row_vouchers[packed_item.name] = row_vouchers.get(packed_item.parent_detail_docname, set())
+
+		return {
+			key: set.intersection(*(row_vouchers.get(row_name, set()) for row_name in row_names))
+			for key, row_names in outward_rows.items()
+		}
+
+	def get_outward_batch_rows(self):
+		"""Rows taking each (batch, warehouse) pair the voucher reduces, net of its inward entries."""
 		# Through the bundle: Serial and Batch Entry has no index on voucher_no.
 		bundle = frappe.qb.DocType("Serial and Batch Bundle")
 		entry = frappe.qb.DocType("Serial and Batch Entry")
 
-		return set(
+		entries = (
 			frappe.qb.from_(bundle)
 			.join(entry)
 			.on((entry.parent == bundle.name) & (entry.parenttype == "Serial and Batch Bundle"))
-			.select(entry.batch_no, entry.warehouse)
+			.select(entry.batch_no, entry.warehouse, bundle.voucher_detail_no, Sum(entry.qty).as_("qty"))
 			.where(
 				(bundle.voucher_type == self.doctype)
 				& (bundle.voucher_no == self.name)
 				& (bundle.docstatus == 1)
 				& (entry.batch_no != "")
 			)
-			.groupby(entry.batch_no, entry.warehouse)
-			.having(Sum(entry.qty) < 0)
-			.run()
-		)
+			.groupby(entry.batch_no, entry.warehouse, bundle.voucher_detail_no)
+		).run(as_dict=True)
+
+		net_qty = defaultdict(float)
+		outward_rows = defaultdict(set)
+		for row in entries:
+			key = (row.batch_no, row.warehouse)
+			net_qty[key] += flt(row.qty)
+			if flt(row.qty) < 0:
+				outward_rows[key].add(row.voucher_detail_no)
+
+		precision = frappe.get_precision("Serial and Batch Entry", "qty")
+		return {key: outward_rows[key] for key, qty in net_qty.items() if flt(qty, precision) < 0}
 
 	def get_reserved_batches(self, batches):
 		doctype = frappe.qb.DocType("Stock Reservation Entry")
@@ -1980,8 +2010,10 @@ class StockController(AccountsController):
 			validate_warehouse_company(w, self.company)
 			is_group_warehouse(w)
 
-	def update_billing_percentage(self, update_modified=True):
+	def update_billing_percentage(self, update_modified=True, settled_return_qty=None, *, reuse_doc=False):
+		"""Set reuse_doc only when self was freshly loaded for this update."""
 		target_ref_field = "amount"
+		billing_percentage = None
 		if self.doctype == "Delivery Note":
 			total_amount = total_returned = 0
 			for item in self.items:
@@ -1998,6 +2030,12 @@ class StockController(AccountsController):
 					"as": "ref_amount",
 				}
 
+			# A return deducted on the original's invoice counts as credited.
+			if self.is_return and self.return_against:
+				from erpnext.stock.doctype.delivery_note.delivery_note import get_return_billing_percentage
+
+				billing_percentage = get_return_billing_percentage(self, settled_return_qty)
+
 		self._update_percent_field(
 			{
 				"target_dt": self.doctype + " Item",
@@ -2006,8 +2044,10 @@ class StockController(AccountsController):
 				"target_ref_field": target_ref_field,
 				"target_field": "billed_amt",
 				"name": self.name,
+				"billing_percentage": billing_percentage,
 			},
 			update_modified,
+			target=self if reuse_doc else None,
 		)
 
 	def validate_inspection(self):
