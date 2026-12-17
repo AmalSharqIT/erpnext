@@ -1649,7 +1649,6 @@ erpnext.TransactionController = class TransactionController extends erpnext.taxe
 			}
 		}
 		// Make read only if Accounts Settings doesn't allow stale rates
-		this.frm.set_df_property("conversion_rate", "read_only", erpnext.stale_rate_allowed() ? 0 : 1);
 	}
 
 	apply_discount_on_item(doc, cdt, cdn, field) {
