@@ -1,6 +1,7 @@
 {
  "add_total_row": 1, 
  "creation": "2018-11-22 16:53:19.167935", 
+ "description": "Total debit and credit per account per posting date, from the General Ledger, without opening or closing balances.",
  "disabled": 0, 
  "docstatus": 0, 
  "doctype": "Report", 

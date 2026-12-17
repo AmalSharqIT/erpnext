@@ -958,7 +958,8 @@
    "label": "Inter Company Order Reference",
    "no_copy": 1,
    "options": "Sales Order",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "remarks",

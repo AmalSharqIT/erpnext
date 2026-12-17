@@ -2,6 +2,7 @@
  "add_total_row": 0,
  "columns": [],
  "creation": "2023-06-27 16:40:15.109554",
+ "description": "Vouchers whose General Ledger debit and credit totals do not match. A data consistency check.",
  "disabled": 0,
  "docstatus": 0,
  "doctype": "Report",

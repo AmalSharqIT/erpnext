@@ -361,6 +361,7 @@
    "read_only": 1
   },
   {
+   "depends_on": "eval:parent.material_request_type == \"Purchase\"",
    "fieldname": "expense_account",
    "fieldtype": "Link",
    "label": "Expense Account",

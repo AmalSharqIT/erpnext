@@ -469,6 +469,7 @@
   {
    "fieldname": "uoms",
    "fieldtype": "Table",
+   "label": "UOMs",
    "oldfieldname": "uom_conversion_details",
    "oldfieldtype": "Table",
    "options": "UOM Conversion Detail"

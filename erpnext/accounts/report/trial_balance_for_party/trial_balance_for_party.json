@@ -2,6 +2,7 @@
  "add_total_row": 0, 
  "apply_user_permissions": 1, 
  "creation": "2015-09-22 10:28:45.762272", 
+ "description": "Opening balance, debit, credit and closing balance per customer, supplier or other party for a period.",
  "disabled": 0, 
  "docstatus": 0, 
  "doctype": "Report", 

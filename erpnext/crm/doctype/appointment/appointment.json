@@ -74,7 +74,9 @@
    "fieldname": "calendar_event",
    "fieldtype": "Link",
    "label": "Calendar Event",
-   "options": "Event"
+   "no_copy": 1,
+   "options": "Event",
+   "read_only": 1
   },
   {
    "fieldname": "col_br_2",
