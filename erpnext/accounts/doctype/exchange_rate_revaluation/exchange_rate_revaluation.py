@@ -286,7 +286,12 @@ class ExchangeRateRevaluation(Document):
 				current_exchange_rate = (
 					d.balance / d.balance_in_account_currency if d.balance_in_account_currency else 0
 				)
-				new_exchange_rate = get_exchange_rate(d.account_currency, company_currency, posting_date)
+				new_exchange_rate = get_exchange_rate(
+					d.account_currency,
+					company_currency,
+					posting_date,
+					supplier=d.get("party") if d.get("party_type") == "Supplier" else None,
+				)
 				new_balance_in_base_currency = flt(d.balance_in_account_currency * new_exchange_rate)
 				gain_loss = flt(new_balance_in_base_currency, precision) - flt(d.balance, precision)
 

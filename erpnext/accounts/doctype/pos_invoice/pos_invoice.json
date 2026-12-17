@@ -1677,11 +1677,6 @@
    "write": 1
   },
   {
-   "permlevel": 1,
-   "read": 1,
-   "role": "All"
-  },
-  {
    "read": 1,
    "role": "Sales Manager",
    "select": 1

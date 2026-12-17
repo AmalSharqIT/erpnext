@@ -690,6 +690,8 @@ def get_basic_details(ctx: ItemDetailsCtx, item, overwrite_warehouse=True) -> It
 		{
 			"item_code": item.name,
 			"item_name": item.item_name,
+			"legacy_code": item.get("legacy_code"),
+			"edari_item_number": item.get("edari_item_number"),
 			"description": cstr(item.description).strip(),
 			"image": cstr(item.image).strip(),
 			"warehouse": warehouse,
@@ -1720,7 +1722,14 @@ def validate_conversion_rate(ctx: ItemDetailsCtx, meta):
 			"for_selling" if (ctx.parenttype or ctx.doctype) in sales_doctypes else "for_buying"
 		)
 		ctx.conversion_rate = (
-			get_exchange_rate(ctx.currency, company_currency, ctx.transaction_date, exchange_rate_side) or 1.0
+			get_exchange_rate(
+				ctx.currency,
+				company_currency,
+				ctx.transaction_date,
+				exchange_rate_side,
+				ctx.supplier if (ctx.parenttype or ctx.doctype) in purchase_doctypes else None,
+			)
+			or 1.0
 		)
 
 	# validate currency conversion rate
@@ -2095,7 +2104,13 @@ def get_price_list_currency_and_exchange_rate(ctx: ItemDetailsCtx):
 	):
 		# cksgb 19/09/2016: added args.transaction_date as posting_date argument for get_exchange_rate
 		plc_conversion_rate = (
-			get_exchange_rate(price_list_currency, company_currency, ctx.transaction_date, ctx.exchange_rate)
+			get_exchange_rate(
+				price_list_currency,
+				company_currency,
+				ctx.transaction_date,
+				ctx.exchange_rate,
+				ctx.supplier if (ctx.parenttype or ctx.doctype) in purchase_doctypes else None,
+			)
 			or plc_conversion_rate
 		)
 

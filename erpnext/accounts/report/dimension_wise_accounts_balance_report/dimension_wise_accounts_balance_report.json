@@ -19,5 +19,9 @@
  "ref_doctype": "GL Entry",
  "report_name": "Dimension-wise Accounts Balance Report",
  "report_type": "Script Report",
- "roles": []
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ]
 }
