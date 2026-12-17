@@ -1636,7 +1636,7 @@
  "icon": "receipt-text",
  "is_submittable": 1,
  "links": [],
- "modified": "2026-09-29",
+ "modified": "2026-12-11",
  "modified_by": "Administrator",
  "module": "Accounts",
  "name": "POS Invoice",

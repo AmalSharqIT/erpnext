@@ -8,7 +8,7 @@
  "documentation_url": "https://docs.frappe.io/erpnext/procurement-tracker-report",
  "idx": 0,
  "is_standard": "Yes",
- "modified": "2026-10-24",
+ "modified": "2026-12-09",
  "modified_by": "Administrator",
  "module": "Buying",
  "name": "Procurement Tracker",
