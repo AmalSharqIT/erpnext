@@ -765,10 +765,7 @@ class PaymentEntry(AccountsController):
 
 			if not self.source_exchange_rate:
 				self.source_exchange_rate = get_exchange_rate(
-					self.paid_from_account_currency,
-					self.company_currency,
-					self.posting_date,
-					supplier=self.party if self.party_type == "Supplier" else None,
+					self.paid_from_account_currency, self.company_currency, self.posting_date
 				)
 
 	def set_target_exchange_rate(self, ref_doc=None):
@@ -780,10 +777,7 @@ class PaymentEntry(AccountsController):
 
 			if not self.target_exchange_rate:
 				self.target_exchange_rate = get_exchange_rate(
-					self.paid_to_account_currency,
-					self.company_currency,
-					self.posting_date,
-					supplier=self.party if self.party_type == "Supplier" else None,
+					self.paid_to_account_currency, self.company_currency, self.posting_date
 				)
 
 	def validate_mandatory(self):
@@ -2892,12 +2886,7 @@ def get_orders_to_be_billed(
 
 		d["voucher_type"] = voucher_type
 		# This assumes that the exchange rate required is the one in the SO
-		d["exchange_rate"] = get_exchange_rate(
-			party_account_currency,
-			company_currency,
-			posting_date,
-			supplier=party if party_type == "Supplier" else None,
-		)
+		d["exchange_rate"] = get_exchange_rate(party_account_currency, company_currency, posting_date)
 		order_list.append(d)
 
 	return order_list
@@ -3139,10 +3128,7 @@ def get_reference_details(
 			# Get the exchange rate from the original ref doc
 			# or get it based on the posting date of the ref doc.
 			exchange_rate = ref_doc.get("conversion_rate") or get_exchange_rate(
-				party_account_currency,
-				company_currency,
-				ref_doc.get("posting_date"),
-				supplier=party if party_type == "Supplier" else None,
+				party_account_currency, company_currency, ref_doc.posting_date
 			)
 
 		if reference_doctype in ("Sales Invoice", "Purchase Invoice"):
@@ -3160,12 +3146,7 @@ def get_reference_details(
 			account = get_party_account(party_type, party, ref_doc.company)
 	else:
 		# Get the exchange rate based on the posting date of the ref doc.
-		exchange_rate = get_exchange_rate(
-			party_account_currency,
-			company_currency,
-			ref_doc.posting_date,
-			supplier=party if party_type == "Supplier" else None,
-		)
+		exchange_rate = get_exchange_rate(party_account_currency, company_currency, ref_doc.posting_date)
 
 	res = frappe._dict(
 		{
