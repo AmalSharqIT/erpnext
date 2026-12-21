@@ -1384,7 +1384,7 @@
  "idx": 105,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-17",
+ "modified": "2026-12-21",
  "modified_by": "Administrator",
  "module": "Buying",
  "name": "Purchase Order",
@@ -1423,6 +1423,17 @@
    "permlevel": 1,
    "read": 1,
    "role": "Purchase Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Purchase User"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "System Manager",
    "write": 1
   }
  ],
