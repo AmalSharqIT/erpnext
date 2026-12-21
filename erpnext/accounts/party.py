@@ -145,7 +145,12 @@ def _get_party_details(
 		frappe.has_permission(party_type, ptype, party, throw=True)
 		validate_party_company(party_type, party.name, company)
 
-	currency = party.get("default_currency") or currency or get_company_currency(company)
+	currency = (
+		party.get("default_currency")
+		or currency
+		or (pos_profile and frappe.get_cached_value("POS Profile", pos_profile, "currency"))
+		or get_company_currency(company)
+	)
 
 	party_address, shipping_address = set_address_details(
 		party_details,
@@ -865,6 +870,10 @@ def set_taxes(
 
 	if customer_group:
 		args["customer_group"] = customer_group
+
+	if party_type == "Supplier" and party and not supplier_group:
+		# Purchase Receipt and Supplier Quotation have no Supplier Group field to send
+		supplier_group = frappe.get_cached_value("Supplier", party, "supplier_group")
 
 	if supplier_group:
 		args["supplier_group"] = supplier_group
