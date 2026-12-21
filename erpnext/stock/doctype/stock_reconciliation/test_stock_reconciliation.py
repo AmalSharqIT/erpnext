@@ -1107,6 +1107,38 @@ class TestStockReconciliation(ERPNextTestSuite, StockTestMixin):
 		self.assertEqual(reco.difference_amount, (20000 - 12000) + (30000 - 10000))
 		self.assert_reco_difference_matches_gl(reco.name)
 
+	def test_row_qty_is_rounded_to_its_precision(self):
+		item_code = self.make_item(
+			properties={
+				"is_stock_item": 1,
+				"has_batch_no": 1,
+				"create_new_batch": 1,
+				"batch_number_series": "TEST-RECO-ROUND-.###",
+			},
+		).name
+		warehouse = "_Test Warehouse - _TC"
+		pr = make_purchase_receipt(item_code=item_code, warehouse=warehouse, qty=2, rate=100)
+		batch_no = get_batch_from_bundle(pr.items[0].serial_and_batch_bundle)
+
+		reco = create_stock_reconciliation(
+			item_code=item_code,
+			warehouse=warehouse,
+			qty=3.004,
+			rate=100,
+			batch_no=batch_no,
+			use_serial_batch_fields=1,
+		)
+
+		inward_qty = frappe.db.get_value(
+			"Stock Ledger Entry", {"voucher_no": reco.name, "actual_qty": (">", 0)}, "actual_qty"
+		)
+		self.assertEqual(reco.items[0].qty, 3)
+		self.assertEqual(inward_qty, 3)
+
+	def test_negative_row_qty_is_rejected_before_rounding(self):
+		reco = create_stock_reconciliation(qty=-0.004, rate=100, do_not_save=True)
+		self.assertRaisesRegex(frappe.ValidationError, "Negative Quantity is not allowed", reco.insert)
+
 	def test_difference_amount_synced_with_gl_after_repost_batched(self):
 		from erpnext.stock.doctype.landed_cost_voucher.test_landed_cost_voucher import (
 			make_landed_cost_voucher,
@@ -3736,6 +3768,61 @@ class TestStockReconciliation(ERPNextTestSuite, StockTestMixin):
 			as_dict=True,
 		)
 		self.assertEqual((balance.qty_after_transaction, balance.stock_value), (2, 220))
+
+	def test_cancelling_a_specific_serial_no_selection_reverses_its_movement(self):
+		from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+
+		item = self.make_item(
+			properties={"is_stock_item": 1, "has_serial_no": 1, "serial_no_series": "TSCSM-.####"}
+		).name
+		warehouse = "_Test Warehouse - _TC"
+		receipt = make_stock_entry(
+			item_code=item, target=warehouse, qty=2, basic_rate=100, posting_date=add_days(nowdate(), -3)
+		)
+		serial_a, serial_b = get_serial_nos_from_bundle(receipt.items[0].serial_and_batch_bundle)
+		found_serial = (
+			frappe.get_doc(
+				{
+					"doctype": "Serial No",
+					"item_code": item,
+					"serial_no": "TSCSM-FOUND",
+					"company": "_Test Company",
+				}
+			)
+			.insert()
+			.name
+		)
+
+		sr = create_stock_reconciliation(
+			item_code=item,
+			warehouse=warehouse,
+			qty=2,
+			rate=100,
+			serial_no=[serial_a, found_serial],
+			reconcile_all_serial_batch=0,
+			posting_date=add_days(nowdate(), -2),
+		)
+		issue = make_stock_entry(
+			item_code=item,
+			source=warehouse,
+			qty=1,
+			serial_no=[serial_b],
+			posting_date=add_days(nowdate(), -1),
+		)
+
+		# without the queued repost, which would correct later entries on its own
+		with patch.dict(frappe.flags, {"dont_execute_stock_reposts": True}):
+			sr.cancel()
+
+		self.assertEqual(
+			frappe.db.get_value(
+				"Stock Ledger Entry", {"voucher_no": issue.name, "is_cancelled": 0}, "qty_after_transaction"
+			),
+			1,
+		)
+		self.assertEqual(
+			frappe.db.get_value("Bin", {"item_code": item, "warehouse": warehouse}, "actual_qty"), 1
+		)
 
 
 def create_batch_item_with_batch(item_name, batch_id):
