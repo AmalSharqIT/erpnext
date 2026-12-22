@@ -947,9 +947,9 @@ erpnext.utils.update_child_items = function (opts) {
 						if (!r.exc) {
 							if (this.doc.conversion_factor == r.message.conversion_factor) return;
 
-							const docname = this.doc.docname;
+							const name = this.doc.name;
 							dialog.fields_dict.trans_items.df.data.some((doc) => {
-								if (doc.docname == docname) {
+								if (doc.name == name) {
 									doc.conversion_factor = r.message.conversion_factor;
 									dialog.fields_dict.trans_items.grid.refresh();
 									return true;
@@ -1005,6 +1005,7 @@ erpnext.utils.update_child_items = function (opts) {
 		fields.splice(4, 0, {
 			fieldtype: "Float",
 			fieldname: "conversion_factor",
+			read_only: frm.doc.doctype == "Purchase Order",
 			label: __("Conversion Factor"),
 			precision: get_precision("conversion_factor"),
 		});
