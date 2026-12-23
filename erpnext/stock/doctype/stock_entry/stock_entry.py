@@ -323,7 +323,13 @@ class StockEntry(StockController, SubcontractingInwardController):
 		apply_rule = self.apply_putaway_rule and (self.purpose in ["Material Transfer", "Material Receipt"])
 
 		if self.get("items") and apply_rule:
-			_apply_putaway_rule(self.doctype, self.get("items"), self.company, purpose=self.purpose)
+			_apply_putaway_rule(
+				self.doctype,
+				self.get("items"),
+				self.company,
+				purpose=self.purpose,
+				on_submit=self._action == "submit",
+			)
 
 		if self.project:
 			for item in self.items:
@@ -798,6 +804,9 @@ class StockEntry(StockController, SubcontractingInwardController):
 				"use_serial_batch_fields": 0,
 			}
 		)
+
+	def before_submit(self):
+		self.validate_additional_cost_accounts()
 
 	def on_submit(self):
 		self.set_serial_batch_for_disassembly()
@@ -1665,6 +1674,21 @@ class StockEntry(StockController, SubcontractingInwardController):
 		).run()
 
 		return {tuple(pair) for pair in pairs}
+
+	def validate_additional_cost_accounts(self):
+		if not cint(erpnext.is_perpetual_inventory_enabled(self.company)):
+			return
+
+		for d in self.get("additional_costs"):
+			if d.expense_account or not flt(d.amount):
+				continue
+
+			message = _("Row {0} of Additional Costs: enter an Expense Account.").format(d.idx)
+			if self.work_order:
+				message += " " + _(
+					"Manufacture entries take it from the Default Operating Cost Account of Company {0}."
+				).format(frappe.bold(self.company))
+			frappe.throw(message, title=_("Missing Expense Account"))
 
 	def validate_source_stock_entry(self):
 		if not self.get("source_stock_entry"):
@@ -3334,6 +3358,15 @@ class StockEntry(StockController, SubcontractingInwardController):
 						flt(self.fg_completed_qty), allowed_qty
 					)
 				)
+
+	def get_stock_movements(self) -> list[tuple]:
+		"""(item, warehouse, stock qty) of each move the rows make, negative when stock goes out."""
+		movements = []
+		for row in self.items:
+			movements.append((row.item_code, row.s_warehouse, -flt(row.transfer_qty)))
+			movements.append((row.item_code, row.t_warehouse, flt(row.transfer_qty)))
+
+		return movements
 
 	def update_stock_ledger(self, allow_negative_stock=False, via_landed_cost_voucher=False):
 		"""On submit, post the source legs, recalculate once for bundles picked while posting them,

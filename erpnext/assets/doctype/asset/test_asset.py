@@ -565,6 +565,38 @@ class TestAsset(AssetSetup):
 
 		self.assertEqual(accumulated_depr_amount, 18000.0 + this_month_depr_amount)
 
+	def test_invoice_paid_after_asset_restore(self):
+		from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+		from erpnext.accounts.doctype.sales_invoice.test_sales_invoice import create_sales_invoice
+
+		date = "2025-05-05"
+		purchase_date = add_months(get_first_day(date), -2)
+		asset = create_asset(
+			calculate_depreciation=1,
+			available_for_use_date=purchase_date,
+			purchase_date=purchase_date,
+			expected_value_after_useful_life=10000,
+			total_number_of_depreciations=10,
+			frequency_of_depreciation=1,
+			submit=1,
+		)
+		post_depreciation_entries(date=add_months(purchase_date, 2))
+
+		# scrapping mid-month books a depreciation entry that restore reverses
+		scrap_asset(asset.name, date)
+		restore_asset(asset.name)
+		self.assertFalse(frappe.flags.is_reverse_depr_entry)
+
+		si = create_sales_invoice()
+		pe = get_payment_entry("Sales Invoice", si.name)
+		pe.reference_no = "1"
+		pe.reference_date = nowdate()
+		pe.submit()
+
+		si.reload()
+		self.assertEqual(si.outstanding_amount, 0)
+		self.assertEqual(si.status, "Paid")
+
 	def test_gle_made_by_asset_sale(self):
 		date = nowdate()
 		purchase_date = add_months(get_first_day(date), -2)
@@ -1608,6 +1640,24 @@ class TestDepreciationMethods(AssetSetup):
 		]
 
 		self.assertEqual(schedules, expected_schedules)
+
+		mid_month_asset = create_asset(
+			calculate_depreciation=1,
+			available_for_use_date="2030-01-20",
+			purchase_date="2030-01-20",
+			asset_type="Existing Asset",
+			net_purchase_amount=14000,
+			purchase_amount=14000,
+			opening_number_of_booked_depreciations=11,
+			opening_accumulated_depreciation=11000,
+			depreciation_start_date="2030-12-15",
+			total_number_of_depreciations=14,
+			frequency_of_depreciation=1,
+		)
+
+		schedules = get_depr_schedule(mid_month_asset.name, "Draft")
+		self.assertEqual(cstr(schedules[0].schedule_date), "2030-12-15")
+		self.assertEqual(flt(schedules[-1].accumulated_depreciation_amount, 2), 14000.0)
 
 	def test_schedule_for_double_declining_method(self):
 		asset = create_asset(
