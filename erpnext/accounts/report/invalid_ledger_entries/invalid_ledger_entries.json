@@ -10,7 +10,7 @@
  "idx": 0,
  "is_standard": "Yes",
  "letterhead": null,
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-09",
  "modified_by": "Administrator",
  "module": "Accounts",
  "name": "Invalid Ledger Entries",
@@ -19,6 +19,10 @@
  "ref_doctype": "GL Entry",
  "report_name": "Invalid Ledger Entries",
  "report_type": "Script Report",
- "roles": [],
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ],
  "timeout": 0
 }
