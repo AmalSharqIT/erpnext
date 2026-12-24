@@ -8,6 +8,7 @@ from frappe.model.document import Document
 from frappe.utils import cint, cstr, flt, formatdate, get_link_to_form, getdate
 
 from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import (
+	get_accounting_dimensions,
 	get_checks_for_pl_and_bs_accounts,
 )
 from erpnext.assets.doctype.asset.asset import _get_asset_value_after_depreciation
@@ -53,6 +54,7 @@ class AssetValueAdjustment(Document):
 		self.validate_due_depreciation_is_posted()
 		self.validate_new_asset_value()
 		self.validate_finance_book()
+		self.set_missing_accounting_dimensions()
 		self.set_current_asset_value()
 		self.set_difference_amount()
 		self.validate_difference_amount()
@@ -187,6 +189,13 @@ class AssetValueAdjustment(Document):
 			if not row.journal_entry and getdate(row.schedule_date) <= getdate(self.date)
 		]
 
+	def set_missing_accounting_dimensions(self):
+		fieldnames = ["cost_center", *get_accounting_dimensions()]
+		asset_values = frappe.db.get_value("Asset", self.asset, fieldnames, as_dict=True)
+		for fieldname, value in asset_values.items():
+			if not self.get(fieldname):
+				self.set(fieldname, value)
+
 	def on_submit(self):
 		self.post_due_depreciation()
 		self.make_asset_revaluation_entry()
@@ -317,21 +326,23 @@ class AssetValueAdjustment(Document):
 	def update_asset(self):
 		asset = self.update_asset_value_after_depreciation()
 		note = self.get_adjustment_note()
-		reschedule_depreciation(asset, note)
+		reschedule_depreciation(asset, note, finance_book_rows=self.get_adjusted_finance_book_rows(asset))
 		asset.set_status()
+
+	def get_adjusted_finance_book_rows(self, asset):
+		return [row for row in asset.finance_books if cstr(row.finance_book) == cstr(self.finance_book)]
 
 	def update_asset_value_after_depreciation(self):
 		difference_amount = self.difference_amount if self.docstatus == 1 else -1 * self.difference_amount
 
 		asset = frappe.get_doc("Asset", self.asset)
 		if asset.calculate_depreciation:
-			for row in asset.finance_books:
-				if cstr(row.finance_book) == cstr(self.finance_book):
-					salvage_value_adjustment = self.get_adjusted_salvage_value_amount(row, difference_amount)
-					row.expected_value_after_useful_life += salvage_value_adjustment
-					row.value_after_depreciation = row.value_after_depreciation + flt(difference_amount)
-					row.value_adjustment_amount = flt(row.value_adjustment_amount) + flt(difference_amount)
-					row.db_update()
+			for row in self.get_adjusted_finance_book_rows(asset):
+				salvage_value_adjustment = self.get_adjusted_salvage_value_amount(row, difference_amount)
+				row.expected_value_after_useful_life += salvage_value_adjustment
+				row.value_after_depreciation = row.value_after_depreciation + flt(difference_amount)
+				row.value_adjustment_amount = flt(row.value_adjustment_amount) + flt(difference_amount)
+				row.db_update()
 			asset.sync_value_after_depreciation()
 		else:
 			asset.value_adjustment_amount = flt(asset.value_adjustment_amount) + flt(difference_amount)

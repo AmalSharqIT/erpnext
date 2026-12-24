@@ -74,6 +74,7 @@ class TestAssetValueAdjustment(ERPNextTestSuite):
 		asset_doc.calculate_depreciation = 1
 		asset_doc.available_for_use_date = "2023-01-15"
 		asset_doc.purchase_date = "2023-01-15"
+		asset_doc.cost_center = "_Test Cost Center - _TC"
 
 		asset_doc.append(
 			"finance_books",
@@ -101,7 +102,9 @@ class TestAssetValueAdjustment(ERPNextTestSuite):
 			current_asset_value=current_value,
 			new_asset_value=50000.0,
 			date="2023-08-21",
+			cost_center=None,
 		)
+		self.assertEqual(adj_doc.cost_center, "_Test Cost Center - _TC")
 		adj_doc.submit()
 
 		first_asset_depr_schedule.load_from_db()
@@ -111,12 +114,12 @@ class TestAssetValueAdjustment(ERPNextTestSuite):
 		self.assertEqual(first_asset_depr_schedule.status, "Cancelled")
 
 		expected_gle = (
-			("_Test Difference Account - _TC", 4625.29, 0.0),
-			("_Test Fixed Asset - _TC", 0.0, 4625.29),
+			("_Test Difference Account - _TC", 4625.29, 0.0, "_Test Cost Center - _TC"),
+			("_Test Fixed Asset - _TC", 0.0, 4625.29, "_Test Cost Center - _TC"),
 		)
 
 		gle = frappe.db.sql(
-			"""select account, debit, credit from `tabGL Entry`
+			"""select account, debit, credit, cost_center from `tabGL Entry`
 			where voucher_type='Journal Entry' and voucher_no = %s
 			order by account""",
 			adj_doc.journal_entry,
@@ -571,7 +574,17 @@ class TestAssetValueAdjustment(ERPNextTestSuite):
 		self.assertRaises(frappe.ValidationError, adjustment.insert)
 
 	def test_adjustment_without_finance_book_is_refused_for_named_finance_books(self):
-		asset = create_asset_for_value_adjustment(finance_book="Test Finance Book 1")
+		other_book = {
+			"finance_book": "Test Finance Book 2",
+			"depreciation_method": "Straight Line",
+			"total_number_of_depreciations": 6,
+			"frequency_of_depreciation": 1,
+			"depreciation_start_date": "2023-01-31",
+		}
+		asset = create_asset_for_value_adjustment(
+			extra_finance_books=[other_book], finance_book="Test Finance Book 1"
+		)
+		other_book_schedule = get_asset_depr_schedule_doc(asset.name, "Active", "Test Finance Book 2").name
 		self.assertRaises(
 			frappe.ValidationError,
 			make_asset_value_adjustment,
@@ -580,12 +593,24 @@ class TestAssetValueAdjustment(ERPNextTestSuite):
 			date="2023-01-15",
 		)
 
+		adjusted_book_schedule = get_asset_depr_schedule_doc(asset.name, "Active", "Test Finance Book 1").name
 		adjustment = make_asset_value_adjustment(
 			asset=asset.name, finance_book="Test Finance Book 1", new_asset_value=100000, date="2023-01-15"
 		)
 		adjustment.submit()
 		asset.reload()
 		self.assertEqual(asset.finance_books[0].value_after_depreciation, 100000)
+		self.assertNotEqual(
+			get_asset_depr_schedule_doc(asset.name, "Active", "Test Finance Book 1").name,
+			adjusted_book_schedule,
+		)
+		self.assertEqual(
+			get_asset_depr_schedule_doc(asset.name, "Active", "Test Finance Book 2").name, other_book_schedule
+		)
+		adjustment.cancel()
+		self.assertEqual(
+			get_asset_depr_schedule_doc(asset.name, "Active", "Test Finance Book 2").name, other_book_schedule
+		)
 
 
 def make_asset_value_adjustment(**args):
@@ -600,7 +625,7 @@ def make_asset_value_adjustment(**args):
 			"date": args.date or nowdate(),
 			"new_asset_value": args.new_asset_value,
 			"current_asset_value": args.current_asset_value,
-			"cost_center": args.cost_center or "Main - _TC",
+			"cost_center": args.get("cost_center", "Main - _TC"),
 			"difference_account": make_difference_account(),
 		}
 	).insert()

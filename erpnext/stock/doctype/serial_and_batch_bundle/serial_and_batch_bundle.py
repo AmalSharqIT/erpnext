@@ -1476,10 +1476,14 @@ class SerialandBatchBundle(Document):
 				"type_of_transaction": "Outward",
 				"is_cancelled": 0,
 			},
-			pluck="name",
+			fields=["name", "docstatus"],
 		)
 		if not outward_bundles:
 			return {}
+
+		# the row may have left an unused draft behind, so drafts count only until one is submitted
+		submitted_bundles = [d.name for d in outward_bundles if d.docstatus == 1]
+		outward_bundles = submitted_bundles or [d.name for d in outward_bundles]
 
 		added_cost_per_unit = self.get_transfer_added_cost_per_unit()
 		if added_cost_per_unit is None:
@@ -1497,9 +1501,14 @@ class SerialandBatchBundle(Document):
 	def get_transfer_added_cost_per_unit(self) -> float | None:
 		"""Cost a transfer row adds to each stock unit it moves, None when the row is no transfer."""
 		if self.voucher_type == "Stock Entry":
-			additional_cost, transfer_qty = frappe.db.get_value(
-				"Stock Entry Detail", self.voucher_detail_no, ["additional_cost", "transfer_qty"]
+			source_warehouse, additional_cost, transfer_qty = frappe.db.get_value(
+				"Stock Entry Detail",
+				self.voucher_detail_no,
+				["s_warehouse", "additional_cost", "transfer_qty"],
 			)
+			if not source_warehouse:
+				return None
+
 			return flt(additional_cost) / flt(transfer_qty)
 
 		if self.voucher_type in ("Delivery Note", "Sales Invoice"):
@@ -3270,9 +3279,6 @@ def get_reserved_serial_nos_in_stock(filters, fields, order_by, kwargs, reserved
 def set_batch_filter(filters, kwargs):
 	batches = kwargs.get("batches")
 	if not batches:
-		if kwargs.get("exclude_expired_batches"):
-			if expired := get_expired_batches(kwargs.item_code, get_expiry_from(kwargs)):
-				filters["batch_no"] = ("not in", expired)
 		return True
 
 	if not kwargs.get("include_expired_batches"):
@@ -3302,6 +3308,10 @@ def get_serial_nos_based_on_filters(filters, fields, order_by, kwargs, start=0):
 		query = query.orderby(expiry_date).orderby(doctype.creation).orderby(doctype.name)
 	else:
 		query = query.orderby(order_by_column).orderby(doctype.name)
+
+	if kwargs.get("exclude_expired_batches"):
+		expiry_date = Coalesce(get_batch_expiry_date_column(doctype), "9999-12-31")
+		query = query.where(expiry_date >= get_expiry_from(kwargs))
 
 	for key, value in filters.items():
 		column = getattr(doctype, key)
@@ -3357,14 +3367,6 @@ def get_serial_nos_from_sre(kwargs):
 	else:
 		query = query.orderby(child_table.creation)
 	return query.run(as_dict=True)
-
-
-def get_expired_batches(item_code, expiry_from):
-	return frappe.get_all(
-		"Batch",
-		filters=[["item", "=", item_code], ["expiry_date", "is", "set"], ["expiry_date", "<", expiry_from]],
-		pluck="name",
-	)
 
 
 def get_non_expired_batches(batches, expiry_from):

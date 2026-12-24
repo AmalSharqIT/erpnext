@@ -278,6 +278,7 @@
   {
    "fieldname": "default_warehouse_for_sales_return",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "label": "Default Warehouse for Sales Return",
    "link_filters": "[[\"Warehouse\",\"is_group\",\"=\",0],[\"Warehouse\",\"disabled\",\"=\",0]]",
    "options": "Warehouse"
@@ -735,6 +736,7 @@
   {
    "fieldname": "default_in_transit_warehouse",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "label": "Default In-Transit Warehouse",
    "link_filters": "[[\"Warehouse\",\"is_group\",\"=\",0],[\"Warehouse\",\"disabled\",\"=\",0],[\"Warehouse\",\"warehouse_type\",\"=\",\"Transit\"]]",
    "options": "Warehouse"
@@ -747,6 +749,7 @@
   {
    "fieldname": "default_warehouse",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "label": "Default Warehouse",
    "link_filters": "[[\"Warehouse\",\"is_group\",\"=\",0],[\"Warehouse\",\"disabled\",\"=\",0]]",
    "options": "Warehouse"
@@ -755,6 +758,7 @@
    "documentation_url": "https://docs.frappe.io/erpnext/retain-sample-stock",
    "fieldname": "sample_retention_warehouse",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "label": "Sample Retention Warehouse",
    "link_filters": "[[\"Warehouse\",\"is_group\",\"=\",0],[\"Warehouse\",\"disabled\",\"=\",0]]",
    "options": "Warehouse"
@@ -1032,6 +1036,7 @@
   {
    "fieldname": "default_wip_warehouse",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "label": " Default Work In Progress Warehouse ",
    "link_filters": "[[\"Warehouse\",\"is_group\",\"=\",0],[\"Warehouse\",\"disabled\",\"=\",0]]",
    "options": "Warehouse"
@@ -1039,6 +1044,7 @@
   {
    "fieldname": "default_fg_warehouse",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "label": "Default Finished Goods Warehouse",
    "link_filters": "[[\"Warehouse\",\"is_group\",\"=\",0],[\"Warehouse\",\"disabled\",\"=\",0]]",
    "options": "Warehouse"
@@ -1046,6 +1052,7 @@
   {
    "fieldname": "default_scrap_warehouse",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "label": "Default Scrap Warehouse",
    "link_filters": "[[\"Warehouse\",\"is_group\",\"=\",0],[\"Warehouse\",\"disabled\",\"=\",0]]",
    "options": "Warehouse"
@@ -1104,7 +1111,7 @@
  "image_field": "company_logo",
  "is_tree": 1,
  "links": [],
- "modified": "2026-11-27",
+ "modified": "2026-12-23",
  "modified_by": "Administrator",
  "module": "Setup",
  "name": "Company",
