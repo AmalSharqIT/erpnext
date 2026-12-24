@@ -8,7 +8,7 @@
  "doctype": "Report", 
  "idx": 3, 
  "is_standard": "Yes", 
- "modified": "2026-12-09 12:00:00.000000", 
+ "modified": "2026-12-09", 
  "modified_by": "Administrator", 
  "module": "Stock", 
  "name": "Material Requests for which Supplier Quotations are not created", 
@@ -19,16 +19,7 @@
  "report_type": "Query Report", 
  "roles": [
   {
-   "role": "Purchase Manager"
-  }, 
-  {
-   "role": "Stock Manager"
-  }, 
-  {
-   "role": "Stock User"
-  }, 
-  {
-   "role": "Purchase User"
+   "role": "System Manager"
   }
  ]
 }
