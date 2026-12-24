@@ -615,7 +615,7 @@ class BuyingController(SubcontractingController):
 
 		self.use_transaction_date_exchange_rate = 1
 		self.conversion_rate = get_exchange_rate(
-			self.currency, self.company_currency, self.posting_date, "for_buying"
+			self.currency, self.company_currency, self.posting_date, "for_buying", self.supplier
 		)
 
 	def set_supplier_from_item_default(self):

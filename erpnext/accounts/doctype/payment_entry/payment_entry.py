@@ -2155,7 +2155,7 @@ class PaymentEntry(AccountsController):
 		allocated_positive_outstanding = 0
 
 		# checking party type and payment type
-		if (self.payment_type == "Receive" and self.party_type == "Customer") or (
+		if (self.payment_type == "Receive" and self.party_type in ("Customer", "Employee")) or (
 			self.payment_type == "Pay" and self.party_type in ("Supplier", "Employee")
 		):
 			if total_positive_outstanding_including_order > paid_amount:
@@ -3639,10 +3639,14 @@ def set_paid_amount_and_received_amount(
 			company_currency = frappe.get_cached_value("Company", doc.get("company"), "default_currency")
 			if bank and company_currency != bank.account_currency:
 				# doc currency can be different from bank currency
-				conversion_rate = get_exchange_rate(bank.account_currency, party_account_currency)
+				conversion_rate = get_exchange_rate(
+					bank.account_currency, party_account_currency, supplier=doc.get("supplier")
+				)
 				received_amount = paid_amount / conversion_rate
 			else:
-				conversion_rate = get_exchange_rate(doc.get("currency", company_currency), company_currency)
+				conversion_rate = get_exchange_rate(
+					doc.get("currency", company_currency), company_currency, supplier=doc.get("supplier")
+				)
 				received_amount = paid_amount * conversion_rate
 
 		# if payment type is pay, then paid amount and received amount are swapped

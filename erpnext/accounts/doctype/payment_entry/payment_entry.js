@@ -1442,35 +1442,6 @@ frappe.ui.form.on("Payment Entry", {
 		const account = frm.doc[field];
 		const { bank_account, company, payment_type } = frm.doc;
 
-		frappe.call({
-			method: "frappe.client.get_value",
-			type: "QUERY",
-			args: {
-				doctype: "Bank Account",
-				filters: {
-					company,
-					account,
-					disabled: 0,
-				},
-				fieldname: ["name"],
-			},
-			callback: function (r) {
-				if (
-					frm.doc[field] != account ||
-					frm.doc.bank_account != bank_account ||
-					frm.doc.company != company ||
-					frm.doc.payment_type != payment_type
-				)
-					return;
-
-				if (r.message) {
-					frm.set_company_bank_account_based_on_coa = true;
-					return frm.set_value("bank_account", r.message.name).finally(() => {
-						frm.set_company_bank_account_based_on_coa = false;
-					});
-				}
-			},
-		});
 	},
 
 	sales_taxes_and_charges_template: function (frm) {

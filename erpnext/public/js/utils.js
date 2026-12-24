@@ -989,6 +989,7 @@ erpnext.utils.update_child_items = function (opts) {
 		fields.splice(4, 0, {
 			fieldtype: "Float",
 			fieldname: "conversion_factor",
+			read_only: frm.doc.doctype == "Purchase Order",
 			label: __("Conversion Factor"),
 			precision: get_precision("conversion_factor"),
 		});
