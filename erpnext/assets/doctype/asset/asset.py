@@ -31,6 +31,7 @@ from erpnext.assets.doctype.asset.depreciation import (
 	_get_disposal_account_and_cost_center,
 	get_comma_separated_links,
 	get_depreciation_accounts,
+	get_gross_asset_value,
 )
 from erpnext.assets.doctype.asset_activity.asset_activity import add_asset_activity
 from erpnext.assets.doctype.asset_category.asset_category import get_asset_category_account
@@ -41,7 +42,7 @@ from erpnext.assets.doctype.asset_depreciation_schedule.asset_depreciation_sched
 	get_depr_schedule,
 )
 from erpnext.controllers.accounts_controller import AccountsController
-from erpnext.controllers.buying_controller import get_linked_asset_qty
+from erpnext.controllers.buying_controller import get_linked_asset_qty, get_purchase_row_balance
 
 
 class Asset(AccountsController):
@@ -954,15 +955,18 @@ class Asset(AccountsController):
 				value_after_depreciation = self.value_after_depreciation
 
 				if self.calculate_depreciation:
-					idx = self.get_default_finance_book_idx() or 0
-					expected_value_after_useful_life = self.finance_books[
-						idx
-					].expected_value_after_useful_life
-					value_after_depreciation = self.finance_books[idx].value_after_depreciation
+					row = self.finance_books[self.get_default_finance_book_idx() or 0]
+					expected_value_after_useful_life = row.expected_value_after_useful_life
+					value_after_depreciation = row.value_after_depreciation
+					precision = self.precision("net_purchase_amount")
+					depreciated_amount = get_gross_asset_value(self, row.finance_book) - flt(
+						value_after_depreciation
+					)
 
 					if flt(value_after_depreciation) <= expected_value_after_useful_life:
 						status = "Fully Depreciated"
-					elif flt(value_after_depreciation) < flt(self.net_purchase_amount):
+					# a split rounds only the purchase amount, so allow two units of drift
+					elif flt(depreciated_amount, precision) > 2 / 10**precision:
 						status = "Partially Depreciated"
 				elif self.is_fully_depreciated:
 					status = "Fully Depreciated"
@@ -1672,7 +1676,9 @@ def get_values_from_purchase_doc(
 	return {
 		"company": purchase_doc.company,
 		"purchase_date": purchase_doc.get("posting_date"),
-		"net_purchase_amount": flt(item.valuation_rate) * flt(item.conversion_factor or 1) * asset_quantity,
+		"net_purchase_amount": get_purchase_row_balance(
+			fieldname + "_item", item, asset.name if asset else None, asset_quantity
+		),
 		"asset_quantity": asset_quantity,
 		"cost_center": item.cost_center or purchase_doc.get("cost_center"),
 		"asset_location": item.get("asset_location"),

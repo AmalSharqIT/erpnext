@@ -731,6 +731,31 @@ class TestAsset(AssetSetup):
 		gle = get_gl_entries("Sales Invoice", si.name)
 		self.assertSequenceEqual(gle, expected_gle)
 
+	def test_existing_asset_sale_before_first_month_end_row(self):
+		from erpnext.accounts.doctype.sales_invoice.test_sales_invoice import create_sales_invoice
+
+		asset = create_asset(
+			calculate_depreciation=1,
+			available_for_use_date="2025-03-31",
+			purchase_date="2025-03-31",
+			total_number_of_depreciations=36,
+			opening_number_of_booked_depreciations=12,
+			opening_accumulated_depreciation=120000,
+			frequency_of_depreciation=1,
+			depreciation_start_date="2026-04-30",
+			net_purchase_amount=360000,
+			submit=1,
+		)
+
+		create_sales_invoice(
+			item_code="Macbook Pro", asset=asset.name, qty=1, rate=230000, posting_date="2026-04-20"
+		)
+
+		schedules = [
+			[cstr(d.schedule_date), d.depreciation_amount] for d in get_depr_schedule(asset.name, "Active")
+		]
+		self.assertEqual(schedules, [["2026-04-20", 6666.67]])
+
 	def test_sale_and_return_gl_unchanged_on_repost(self):
 		from erpnext.accounts.doctype.repost_accounting_ledger.test_repost_accounting_ledger import (
 			update_repost_settings,
@@ -1300,6 +1325,42 @@ class TestAsset(AssetSetup):
 					("_Test Gain/Loss on Asset Disposal - _TC", 60000.0, 0.0),
 				),
 			)
+
+	def test_uneven_split_keeps_undepreciated_asset_submitted(self):
+		from erpnext.assets.doctype.asset_value_adjustment.test_asset_value_adjustment import (
+			make_asset_value_adjustment,
+		)
+
+		asset = create_asset(
+			calculate_depreciation=1,
+			asset_quantity=3,
+			purchase_date="2025-04-01",
+			available_for_use_date="2025-04-01",
+			depreciation_start_date="2026-03-31",
+			submit=1,
+		)
+		split_asset(asset.name, 1)
+		asset.load_from_db()
+
+		# the split stores 66,666.666666667 while the gross asset value rounds to 66,666.67
+		self.assertEqual(asset.get_status(), "Submitted")
+
+		asset = create_asset(
+			calculate_depreciation=1,
+			asset_quantity=3,
+			purchase_date="2025-04-01",
+			available_for_use_date="2025-04-01",
+			depreciation_start_date="2026-03-31",
+			submit=1,
+		)
+		make_asset_value_adjustment(
+			asset=asset.name, date="2025-06-15", current_asset_value=100000, new_asset_value=100010
+		).submit()
+		new_asset = split_asset(asset.name, 2)
+		new_asset.load_from_db()
+
+		# the split value rounds to 66,673.33, but the rounded cost and unrounded adjustment add up to 66,673.34
+		self.assertEqual(new_asset.get_status(), "Submitted")
 
 	def test_value_adjustment_before_split_cannot_be_cancelled(self):
 		from erpnext.assets.doctype.asset_value_adjustment.test_asset_value_adjustment import (

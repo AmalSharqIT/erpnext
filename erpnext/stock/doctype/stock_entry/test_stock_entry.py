@@ -2033,8 +2033,8 @@ class TestStockEntry(ERPNextTestSuite):
 				"item_code": by_product,
 				"secondary_item_type": "By-Product",
 				"qty": 1,
-				"cost_allocation_per": 10,
-				"valuation_type": "% of Component Cost",
+				"cost": 90,
+				"valuation_type": "Manual",
 			},
 		)
 		bom_doc.save()
@@ -2061,8 +2061,7 @@ class TestStockEntry(ERPNextTestSuite):
 		rm_cost = sum(d.basic_amount for d in entry.items if d.s_warehouse)
 		self.assertEqual(rm_cost, 1000)
 
-		# valuation rate row is valued at its valuation rate and deducted from the
-		# basis; the percentage rows and the finished good split the remainder
+		# the valuation rate and manual rows take their own cost; the finished good takes the rest
 		scrap_row = next(d for d in entry.items if d.valuation_type == "Valuation Rate")
 		self.assertEqual(scrap_row.basic_rate, 50)
 		self.assertEqual(scrap_row.basic_amount, 100)
@@ -2117,8 +2116,8 @@ class TestStockEntry(ERPNextTestSuite):
 				"item_code": secondary_item,
 				"secondary_item_type": "By-Product",
 				"qty": 1,
-				"cost_allocation_per": 10,
-				"valuation_type": "% of Component Cost",
+				"cost": 90,
+				"valuation_type": "Manual",
 			},
 		)
 		bom_doc.save()
@@ -2635,6 +2634,104 @@ class TestStockEntry(ERPNextTestSuite):
 
 		self.assertEqual(entry.items[2].basic_rate, 50)
 		self.assertEqual(entry.items[1].basic_rate, 1400)
+
+	@ERPNextTestSuite.change_settings("Stock Settings", {"do_not_use_batchwise_valuation": 0})
+	def test_repost_values_secondary_row_from_its_batch_before_the_entry(self):
+		fg_item = make_item(properties={"is_stock_item": 1, "has_batch_no": 1, "create_new_batch": 0}).name
+		batch_no = (
+			frappe.get_doc({"doctype": "Batch", "batch_id": frappe.generate_hash(length=10), "item": fg_item})
+			.insert()
+			.name
+		)
+		batch_row = {
+			"batch_no": batch_no,
+			"use_serial_batch_fields": 1,
+			"t_warehouse": "_Test Warehouse 1 - _TC",
+		}
+		make_stock_entry(
+			item_code=fg_item,
+			target="_Test Warehouse 1 - _TC",
+			qty=10,
+			basic_rate=50,
+			batch_no=batch_no,
+			use_serial_batch_fields=1,
+			posting_date=add_days(today(), -10),
+		)
+		entry, rm_item = self.make_manufacture_with_secondary_row(
+			stock_entry_row(fg_item, 1, is_finished_item=1, **batch_row),
+			stock_entry_row(fg_item, 10, secondary_item_type="Scrap", **batch_row),
+		)
+		self.assert_output_values(entry, [500, 500])
+
+		self.make_backdated_raw_material_receipt(rm_item)
+
+		self.assert_output_values(entry, [1000, 500])
+
+	def test_repost_takes_manual_secondary_row_value_from_the_entry(self):
+		fg_item = make_item(properties={"is_stock_item": 1}).name
+		scrap_item = make_item(properties={"is_stock_item": 1}).name
+		entry, rm_item = self.make_manufacture_with_secondary_row(
+			stock_entry_row(fg_item, 1, t_warehouse="_Test Warehouse 1 - _TC", is_finished_item=1),
+			stock_entry_row(
+				scrap_item,
+				2,
+				t_warehouse="_Test Warehouse 1 - _TC",
+				secondary_item_type="Scrap",
+				valuation_type="Manual",
+				basic_rate=50,
+			),
+		)
+		self.assert_output_values(entry, [900, 100])
+		frappe.db.set_value("Stock Entry Detail", entry.items[2].name, "basic_rate", 80)
+
+		self.make_backdated_raw_material_receipt(rm_item)
+
+		self.assert_output_values(entry, [1340, 160])
+
+	def make_manufacture_with_secondary_row(self, finished_good_row, secondary_row):
+		rm_item = make_item(properties={"is_stock_item": 1, "valuation_method": "Moving Average"}).name
+		make_stock_entry(
+			item_code=rm_item,
+			target="_Test Warehouse - _TC",
+			qty=10,
+			basic_rate=100,
+			posting_date=add_days(today(), -10),
+		)
+
+		entry = frappe.new_doc("Stock Entry")
+		entry.company = "_Test Company"
+		entry.purpose = "Manufacture"
+		entry.set_stock_entry_type()
+		entry.set_posting_time = 1
+		entry.posting_date = add_days(today(), -5)
+		entry.posting_time = "10:00:00"
+		entry.fg_completed_qty = 1
+		entry.append("items", stock_entry_row(rm_item, 10, s_warehouse="_Test Warehouse - _TC"))
+		entry.append("items", finished_good_row)
+		entry.append("items", secondary_row)
+		entry.insert()
+		entry.submit()
+		return entry, rm_item
+
+	def make_backdated_raw_material_receipt(self, rm_item):
+		make_stock_entry(
+			item_code=rm_item,
+			target="_Test Warehouse - _TC",
+			qty=10,
+			basic_rate=200,
+			posting_date=add_days(today(), -8),
+		)
+
+	def assert_output_values(self, entry, values):
+		entry.load_from_db()
+		self.assertEqual(entry.total_incoming_value, entry.total_outgoing_value)
+		for row, value in zip(entry.items[1:], values, strict=True):
+			sle_value = frappe.db.get_value(
+				"Stock Ledger Entry",
+				{"voucher_detail_no": row.name, "is_cancelled": 0},
+				"stock_value_difference",
+			)
+			self.assertEqual((row.amount, sle_value), (value, value))
 
 	def test_manufacture_splits_cost_over_finished_good_rows(self):
 		from erpnext.stock.doctype.repost_item_valuation.repost_item_valuation import repost_sl_entries

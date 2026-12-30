@@ -50,6 +50,7 @@ from erpnext.accounts.utils import (
 )
 from erpnext.assets.doctype.asset.asset import is_cwip_accounting_enabled
 from erpnext.assets.doctype.asset_category.asset_category import get_asset_category_account
+from erpnext.assets.doctype.asset_repair.asset_repair import validate_debit_note_against_repair_cost
 from erpnext.controllers.accounts_controller import (
 	merge_taxes,
 	validate_account_head,
@@ -1015,6 +1016,9 @@ class PurchaseInvoice(BuyingController):
 		# this sequence because outstanding may get -negative
 		self.make_gl_entries()
 
+		if self.is_return and self.return_against:
+			validate_debit_note_against_repair_cost(self)
+
 		if self.update_stock == 1:
 			self.repost_future_sle_and_gle()
 
@@ -1521,9 +1525,6 @@ class PurchaseInvoice(BuyingController):
 							item.item_tax_amount, item.precision("item_tax_amount")
 						)
 
-			if item.is_fixed_asset and item.landed_cost_voucher_amount:
-				self.update_net_purchase_amount_for_linked_assets(item)
-
 	def get_provisional_accounts(self):
 		from erpnext.stock.doctype.purchase_receipt.purchase_receipt import (
 			get_order_billing_provisional_reversals,
@@ -1601,29 +1602,6 @@ class PurchaseInvoice(BuyingController):
 				reverse=1,
 				item_amount=qty * flt(row.rate) * flt(row.conversion_rate),
 				pr_detail=row.name,
-			)
-
-	def update_net_purchase_amount_for_linked_assets(self, item):
-		assets = frappe.db.get_all(
-			"Asset",
-			filters={
-				"purchase_invoice": self.name,
-				"item_code": item.item_code,
-				"purchase_invoice_item": ("in", [item.name, ""]),
-			},
-			fields=["name", "asset_quantity"],
-		)
-		for asset in assets:
-			purchase_amount = (
-				flt(item.valuation_rate) * flt(item.conversion_factor or 1) * asset.asset_quantity
-			)
-			frappe.db.set_value(
-				"Asset",
-				asset.name,
-				{
-					"net_purchase_amount": purchase_amount,
-					"purchase_amount": purchase_amount,
-				},
 			)
 
 	def make_rejected_warehouse_gl_entry(
