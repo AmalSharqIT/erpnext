@@ -817,8 +817,10 @@ class TestAsset(AssetSetup):
 
 		self.assertEqual(frappe.db.get_value("Asset", asset.name, "status"), "Sold")
 
-	def test_asset_under_due_maintenance_keeps_depreciating(self):
+	def test_asset_under_maintenance_or_repair_keeps_depreciating(self):
 		from unittest.mock import patch
+
+		from erpnext.assets.doctype.asset_repair.test_asset_repair import create_asset_repair
 
 		asset = create_asset(
 			calculate_depreciation=1,
@@ -846,6 +848,20 @@ class TestAsset(AssetSetup):
 			)
 		)
 		self.assertEqual(frappe.db.get_value("Asset", asset.name, "status"), "In Maintenance")
+
+		create_asset_repair(asset=asset)
+		self.assertEqual(frappe.db.get_value("Asset", asset.name, "status"), "Out of Order")
+
+		post_depreciation_entries(date="2021-11-01")
+
+		self.assertTrue(
+			frappe.db.get_value(
+				"Depreciation Schedule",
+				{"parent": get_asset_depr_schedule_doc(asset.name, "Active").name, "idx": 2},
+				"journal_entry",
+			)
+		)
+		self.assertEqual(frappe.db.get_value("Asset", asset.name, "status"), "Out of Order")
 
 	def test_asset_splitting(self):
 		asset = create_asset(
@@ -914,6 +930,67 @@ class TestAsset(AssetSetup):
 		self.assertEqual(jv.accounts[1].reference_name, asset.name)
 		self.assertEqual(jv.accounts[2].reference_name, new_asset.name)
 		self.assertEqual(jv.accounts[3].reference_name, new_asset.name)
+
+	def test_asset_splitting_keeps_parts_whole(self):
+		assets = [
+			# thirds with salvage value and opening depreciation
+			create_asset(
+				calculate_depreciation=1,
+				asset_quantity=3,
+				available_for_use_date="2023-01-01",
+				purchase_date="2023-01-01",
+				total_number_of_depreciations=6,
+				opening_number_of_booked_depreciations=1,
+				frequency_of_depreciation=12,
+				depreciation_start_date="2024-03-31",
+				opening_accumulated_depreciation=493.15,
+				expected_value_after_useful_life=5000,
+				submit=1,
+			),
+			# halves that land on half a paisa
+			create_asset(
+				calculate_depreciation=1,
+				asset_quantity=2,
+				available_for_use_date="2024-02-01",
+				purchase_date="2024-02-01",
+				total_number_of_depreciations=12,
+				frequency_of_depreciation=1,
+				depreciation_start_date="2024-02-29",
+				net_purchase_amount=100000.01,
+				purchase_amount=100000.01,
+				submit=1,
+			),
+		]
+		post_depreciation_entries(date="2024-03-31")
+
+		for asset in assets:
+			net_purchase_amount = asset.net_purchase_amount
+			new_asset = split_asset(asset.name, 1)
+			asset.load_from_db()
+			self.assertEqual(
+				flt(asset.net_purchase_amount + new_asset.net_purchase_amount, 2), net_purchase_amount
+			)
+			self.assert_split_part_is_whole(asset.name)
+			self.assert_split_part_is_whole(new_asset.name)
+
+	def assert_split_part_is_whole(self, asset_name):
+		asset = frappe.get_doc("Asset", asset_name)
+		fb_row = asset.finance_books[0]
+		cost = asset.net_purchase_amount + asset.additional_asset_cost
+		schedule = get_asset_depr_schedule_doc(asset.name, "Active").get("depreciation_schedule")
+		self.assertEqual(
+			schedule[-1].accumulated_depreciation_amount,
+			flt(cost - fb_row.expected_value_after_useful_life, 2),
+		)
+
+		last_booked = [row for row in schedule if row.journal_entry][-1]
+		self.assertEqual(
+			fb_row.value_after_depreciation, flt(cost - last_booked.accumulated_depreciation_amount, 2)
+		)
+
+		jv = frappe.get_doc("Journal Entry", last_booked.journal_entry)
+		booked = sum(row.credit for row in jv.accounts if row.reference_name == asset.name)
+		self.assertEqual(booked, last_booked.depreciation_amount)
 
 	def test_expense_head(self):
 		pr = make_purchase_receipt(item_code="Macbook Pro", qty=2, rate=200000.0, location="Test Location")
@@ -1128,7 +1205,7 @@ class TestAsset(AssetSetup):
 		self.assertEqual(asset.net_purchase_amount, 500000)
 		self.assertEqual(asset.status, "Sold")
 		self.assertEqual(
-			asset_depr_schedule_after_sale.depreciation_schedule[0].get("depreciation_amount"), 41666.66
+			asset_depr_schedule_after_sale.depreciation_schedule[0].get("depreciation_amount"), 41666.67
 		)
 
 	def test_asset_splitting_for_non_existing_asset(self):
@@ -1198,7 +1275,10 @@ class TestAsset(AssetSetup):
 		self.assertEqual(asset_doc.asset_quantity, 5)
 		self.assertEqual(asset_doc.net_purchase_amount, 500000)
 		self.assertEqual(
-			asset_depr_schedule_after_sale.depreciation_schedule[0].get("depreciation_amount"), 41666.66
+			asset_depr_schedule_after_sale.depreciation_schedule[0].get("depreciation_amount"), 41666.67
+		)
+		self.assertEqual(
+			asset_depr_schedule_after_sale.depreciation_schedule[-1].accumulated_depreciation_amount, 500000
 		)
 
 		# check new asset values after splitting
@@ -1206,6 +1286,9 @@ class TestAsset(AssetSetup):
 		self.assertEqual(new_asset.net_purchase_amount, 500000)
 		self.assertEqual(
 			new_asset_depr_schedule.depreciation_schedule[0].get("depreciation_amount"), 41666.66
+		)
+		self.assertEqual(
+			new_asset_depr_schedule.depreciation_schedule[-1].accumulated_depreciation_amount, 500000
 		)
 
 		frappe.db.set_value("Item", asset_item, "is_grouped_asset", 0)
@@ -2290,14 +2373,17 @@ class TestDepreciationBasics(AssetSetup):
 			expected_value_after_useful_life=10000,
 			submit=1,
 		)
+		frappe.db.set_value("Company", "_Test Company", "accounts_frozen_till_date", "2020-12-31")
 
-		post_depreciation_entries(date="2021-06-01")
+		post_depreciation_entries(date="2022-06-01")
 		asset.load_from_db()
 
 		depr_schedule = get_depr_schedule(asset.name, "Active")
 
-		self.assertTrue(depr_schedule[0].journal_entry)
-		self.assertFalse(depr_schedule[1].journal_entry)
+		# the frozen row is skipped and the later row still posts
+		self.assertNotEqual(asset.depr_entry_posting_status, "Failed")
+		self.assertFalse(depr_schedule[0].journal_entry)
+		self.assertTrue(depr_schedule[1].journal_entry)
 		self.assertFalse(depr_schedule[2].journal_entry)
 
 	def test_depr_schedule_link_matches_at_currency_precision(self):
@@ -2513,6 +2599,8 @@ class TestDepreciationBasics(AssetSetup):
 
 	@ERPNextTestSuite.change_settings("Accounts Settings", {"book_asset_depreciation_entry_automatically": 1})
 	def test_no_depreciation_posted_after_manual_depreciation_entry_writes_off_asset(self):
+		from erpnext.assets.doctype.asset_repair.test_asset_repair import create_asset_repair
+
 		asset = create_asset(
 			item_code="Macbook Pro",
 			calculate_depreciation=1,
@@ -2541,12 +2629,18 @@ class TestDepreciationBasics(AssetSetup):
 		asset.load_from_db()
 		self.assertEqual(asset.status, "Fully Depreciated")
 
+		post_depreciation_entries(date="2020-09-30")
+		self.assertFalse(any(d.journal_entry for d in get_depr_schedule(asset.name, "Active")[6:]))
+
+		# a pending repair hides the Fully Depreciated status
+		create_asset_repair(asset=asset)
+		self.assertEqual(frappe.db.get_value("Asset", asset.name, "status"), "Out of Order")
+
 		post_depreciation_entries(date="2020-12-31")
 
 		asset.load_from_db()
 		self.assertEqual(asset.value_after_depreciation, 0)
-		depr_schedule = get_depr_schedule(asset.name, "Active")
-		self.assertFalse(any(d.journal_entry for d in depr_schedule[6:]))
+		self.assertFalse(any(d.journal_entry for d in get_depr_schedule(asset.name, "Active")[6:]))
 
 	def test_depreciation_schedules_are_set_up_for_multiple_finance_books(self):
 		asset = create_asset(item_code="Macbook Pro", available_for_use_date="2019-12-31", do_not_save=1)
