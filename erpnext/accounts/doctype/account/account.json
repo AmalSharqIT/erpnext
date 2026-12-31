@@ -216,7 +216,7 @@
  "idx": 1,
  "is_tree": 1,
  "links": [],
- "modified": "2026-10-31",
+ "modified": "2026-12-24",
  "modified_by": "Administrator",
  "module": "Accounts",
  "name": "Account",
@@ -251,13 +251,9 @@
    "role": "Sales User"
   },
   {
+   "access_all": 1,
    "role": "Purchase User",
    "select": 1
-  },
-  {
-   "permlevel": 9,
-   "read": 1,
-   "role": "Purchase User"
   },
   {
    "create": 1,
@@ -317,11 +313,7 @@
    "select": 1
   },
   {
-   "read": 1,
-   "role": "Cash Desk User"
-  },
-  {
-   "permlevel": 9,
+   "access_all": 1,
    "read": 1,
    "role": "Cash Desk User"
   }
